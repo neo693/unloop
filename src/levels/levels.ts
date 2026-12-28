@@ -6,6 +6,7 @@ import type {
   RingEntity,
   RodEntity,
 } from '../core/types.ts';
+import { generateProgressiveLevel } from './generator.ts';
 
 interface RingSeed {
   row: number;
@@ -134,7 +135,7 @@ function buildLevel(opts: {
   };
 }
 
-export const LEVELS: LevelConfig[] = [
+export const HANDCRAFTED_LEVELS: LevelConfig[] = [
   // ==================== 第 1 关：新手入门 ====================
   buildLevel({
     id: 1,
@@ -409,4 +410,10 @@ export const LEVELS: LevelConfig[] = [
       },
     ],
   }),
+];
+
+/** 全部 50 关（第 1~4 关手工精调 + 第 5~50 关递进难度确定性生成） */
+export const LEVELS: LevelConfig[] = [
+  ...HANDCRAFTED_LEVELS,
+  ...Array.from({ length: 46 }, (_, i) => generateProgressiveLevel(i + 5)),
 ];
