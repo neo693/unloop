@@ -10,6 +10,7 @@ import {
 import { GameEngine } from '../core/engine.ts';
 import {
   angularDiff,
+  CLASP_COLLISION_MIN_SEP_RAD,
   dirToAngle,
   dirToVec,
   normalizeAngle,
@@ -1127,7 +1128,7 @@ export class JadeBoardRenderer {
     }
   }
 
-  /** 检查该环焊死的一体单头银扣在 candidateAngle 下是否会撞到本环上的其他固定卡扣 */
+  /** 检查该环焊死的一体单头银扣在 candidateAngle 下是否会撞到本环上的其他“仍有邻居锚定”的固定卡扣 */
   private wouldOwnedClaspCollide(
     ringId: string,
     vis: RingVisual,
@@ -1136,14 +1137,21 @@ export class JadeBoardRenderer {
     if (vis.ownedClaspInitialAngles.length === 0) return false;
     const rotDelta = candidateAngle - vis.initialAngle;
     const activeClasps = this.engine.getActiveClaspsForRing(ringId);
-    const minSep = 0.44; // 约 25° 安全间距，防银扣互相穿模
+    const minSep = CLASP_COLLISION_MIN_SEP_RAD;
 
     for (const baseA of vis.ownedClaspInitialAngles) {
       const claspWorldA = normalizeAngle(baseA + rotDelta);
       for (const ref of activeClasps) {
-        // 只与非本环焊死的外部卡扣做碰撞检测
+        // 跳过本环自身焊死的单头银扣
         if (ref.clasp.kind === 'attached' && ref.clasp.ownerId === ringId) {
           continue;
+        }
+        // 另一端玉环已移除的“悬空双头扣”没有外部锚点固定，不会卡死旋转！
+        if (ref.clasp.kind === 'pair') {
+          const otherId =
+            ref.clasp.aId === ringId ? ref.clasp.bId : ref.clasp.aId;
+          const other = this.engine.getRing(otherId);
+          if (!other || other.removed) continue;
         }
         if (angularDiff(claspWorldA, ref.angle) < minSep) {
           this.shakeClasp(ref.clasp.id);

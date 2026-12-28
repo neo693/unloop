@@ -66,6 +66,8 @@ export function isGapAligned(
   return angularDiff(ringAngle, targetAngle) <= toleranceRad;
 }
 
+export const CLASP_COLLISION_MIN_SEP_RAD = 0.36;
+
 /**
  * 判断一枚焊有多枚一体单头银扣的玉环，能否从 startGap 旋转到 targetGap
  * （顺时针或逆时针任一路径），且途中所有一体银扣均不与外部固定卡扣碰撞。
@@ -75,7 +77,7 @@ export function canRotateGapWithoutCollision(
   targetGap: number,
   ownedClaspAnglesAtStart: number[],
   externalClaspAngles: number[],
-  minSepRad = 0.44
+  minSepRad = CLASP_COLLISION_MIN_SEP_RAD
 ): boolean {
   if (ownedClaspAnglesAtStart.length === 0 || externalClaspAngles.length === 0) {
     return true;
