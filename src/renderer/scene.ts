@@ -423,7 +423,8 @@ export class JadeBoardRenderer {
       root.addChild(sprite);
 
       const attachedGroup = new Container();
-      root.addChild(attachedGroup);
+      attachedGroup.position.set(pos.x, pos.y);
+      this.claspLayer.addChild(attachedGroup);
 
       let iceSprite: Sprite | undefined;
       let iceLabel: Text | undefined;
@@ -1165,10 +1166,14 @@ export class JadeBoardRenderer {
           );
           vis.root.scale.set(1 + 0.14 * Math.sin(e * Math.PI) - e * 0.25);
           vis.root.alpha = Math.max(0, 1 - Math.max(0, (e - 0.35) / 0.65));
+          vis.attachedGroup.position.set(vis.root.x, vis.root.y);
+          vis.attachedGroup.scale.set(vis.root.scale.x, vis.root.scale.y);
+          vis.attachedGroup.alpha = vis.root.alpha;
           vis.shadow.alpha = Math.max(0, 1 - e * 1.4);
         },
         onComplete: () => {
           vis.root.destroy({ children: true });
+          vis.attachedGroup.destroy({ children: true });
           vis.shadow.destroy();
         },
       });
@@ -1261,9 +1266,11 @@ export class JadeBoardRenderer {
       onUpdate: (t) => {
         const amp = 4.5 * (1 - t);
         vis.root.x = vis.baseX + Math.sin(t * Math.PI * 5) * amp;
+        vis.attachedGroup.x = vis.root.x;
       },
       onComplete: () => {
         vis.root.x = vis.baseX;
+        vis.attachedGroup.x = vis.baseX;
       },
     });
   }
