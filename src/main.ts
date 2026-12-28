@@ -4,6 +4,7 @@ import { GameEngine } from './core/engine.ts';
 import { getNextHint } from './core/solver.ts';
 import { LEVELS } from './levels/levels.ts';
 import { JadeBoardRenderer } from './renderer/scene.ts';
+import { PraiseManager } from './ui/praise.ts';
 
 const pixiRoot = document.getElementById('pixi-root')!;
 const levelTitleEl = document.getElementById('level-title')!;
@@ -11,6 +12,7 @@ const timerFillEl = document.getElementById('timer-fill')!;
 const timerTextEl = document.getElementById('timer-text')!;
 const progressBadgeEl = document.getElementById('progress-badge')!;
 const hintBannerEl = document.getElementById('hint-banner')!;
+const praiseStageEl = document.getElementById('praise-stage')!;
 const toastEl = document.getElementById('toast')!;
 
 const btnSound = document.getElementById('btn-sound')!;
@@ -68,6 +70,7 @@ function saveLevelIdx(idx: number): void {
 
 const sfx = new SoundEngine();
 sfx.attachAutoUnlock();
+const praise = new PraiseManager(praiseStageEl);
 
 let currentLevelIdx = loadSavedLevelIdx();
 let engine = new GameEngine(LEVELS[currentLevelIdx]);
@@ -160,6 +163,9 @@ const renderer = new JadeBoardRenderer(pixiRoot, {
     else sfx.stopRub();
   },
   onStateChanged: () => updateHud(),
+  onClearPraise: (clearedCount, remaining) => {
+    praise.onClear(clearedCount, remaining);
+  },
   onHintCleared: () => {
     hintBannerEl.classList.add('hidden');
   },
@@ -206,6 +212,7 @@ function loadLevel(idx: number, autoStartTimer = true): void {
   hintCharges = 3;
   removeModeActive = false;
   hintBannerEl.classList.add('hidden');
+  praise.reset();
   hideModal();
   renderer.loadLevel(engine);
   updateHud();

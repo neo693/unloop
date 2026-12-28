@@ -40,6 +40,7 @@ export interface BoardCallbacks {
     kind: 'tick' | 'extract' | 'blocked' | 'rod' | 'ice' | 'win'
   ) => void;
   onDragSound?: (phase: 'start' | 'move' | 'end', speed?: number) => void;
+  onClearPraise?: (clearedCount: number, remaining: number) => void;
   onStateChanged?: () => void;
   onHintCleared?: () => void;
   onWin?: () => void;
@@ -1215,6 +1216,12 @@ export class JadeBoardRenderer {
     }
 
     this.callbacks.onStateChanged?.();
+    if (res.extractedRingIds.length > 0) {
+      this.callbacks.onClearPraise?.(
+        res.extractedRingIds.length,
+        this.engine.getRemainingCount()
+      );
+    }
     if (res.won) {
       this.callbacks.onMoveFeedback?.('win');
       setTimeout(() => {
@@ -1263,6 +1270,9 @@ export class JadeBoardRenderer {
     }
 
     // 同步处理伴随释放的卡扣、冰层和连锁自由环
+    if (res.extractedRingIds.length === 0) {
+      this.callbacks.onClearPraise?.(1, this.engine.getRemainingCount());
+    }
     this.playExtractionEffects(res, 0);
   }
 
