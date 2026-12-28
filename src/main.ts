@@ -255,6 +255,34 @@ btnSound.onclick = () => {
   showToast(sfx.muted ? '音效已关闭' : '音效已开启');
 };
 
+// 禁用移动端/桌面端双击缩放、长按菜单、文本选中与双指缩放
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault(), {
+  passive: false,
+});
+document.addEventListener('selectstart', (e) => e.preventDefault());
+document.addEventListener('gesturestart', (e) => e.preventDefault(), {
+  passive: false,
+});
+document.addEventListener('gesturechange', (e) => e.preventDefault(), {
+  passive: false,
+});
+
+let lastTouchEndMs = 0;
+document.addEventListener(
+  'touchend',
+  (e) => {
+    const now = Date.now();
+    const isBtn =
+      e.target instanceof Element && Boolean(e.target.closest('button'));
+    if (!isBtn && now - lastTouchEndMs <= 300) {
+      e.preventDefault();
+    }
+    lastTouchEndMs = now;
+  },
+  { passive: false }
+);
+
 // 启动渲染器
 renderer.init().then(() => {
   loadLevel(currentLevelIdx);
