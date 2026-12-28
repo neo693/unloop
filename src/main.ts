@@ -268,18 +268,8 @@ document.addEventListener('gesturechange', (e) => e.preventDefault(), {
   passive: false,
 });
 
-// iOS Safari 必须在 touchstart/touchmove（非按钮区域）主动 preventDefault 才能彻底禁掉系统放大镜
-document.addEventListener(
-  'touchstart',
-  (e) => {
-    const isBtn =
-      e.target instanceof Element && Boolean(e.target.closest('button'));
-    if (!isBtn) {
-      e.preventDefault();
-    }
-  },
-  { passive: false }
-);
+// 仅拦截 touchmove（非按钮区域）以禁止页面滚动与 iOS 拖拽放大镜，
+// 放行 touchstart 让 iOS Safari 正常识别用户首次手势以立即解锁音频
 document.addEventListener(
   'touchmove',
   (e) => {
