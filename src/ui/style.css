@@ -15,18 +15,21 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
   font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
   color: var(--ink-brown);
+  /* 兜底纯色，供 iOS Safari 顶部状态栏与底部导航栏自动取色融合 */
+  background-color: #dceae2;
   /* 国风淡青水墨意境背景 */
-  background:
-    radial-gradient(circle at 82% 10%, rgba(235, 145, 165, 0.28) 0%, rgba(235, 145, 165, 0) 32%),
-    radial-gradient(circle at 18% 12%, rgba(138, 176, 148, 0.35) 0%, rgba(138, 176, 148, 0) 38%),
-    radial-gradient(ellipse at 50% 100%, rgba(176, 208, 194, 0.55) 0%, rgba(238, 245, 240, 0) 58%),
-    linear-gradient(180deg, #e5eee6 0%, #f1f5ef 48%, #dceae2 100%);
+  background-image:
+    radial-gradient(circle at 82% 10%, rgba(235, 145, 165, 0.24) 0%, rgba(235, 145, 165, 0) 32%),
+    radial-gradient(circle at 18% 12%, rgba(138, 176, 148, 0.32) 0%, rgba(138, 176, 148, 0) 38%),
+    radial-gradient(ellipse at 50% 100%, rgba(176, 208, 194, 0.5) 0%, rgba(238, 245, 240, 0) 58%),
+    linear-gradient(180deg, #e2ede5 0%, #eef4ec 48%, #dceae2 100%);
 }
 
 #app {
