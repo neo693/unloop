@@ -29,6 +29,18 @@ const modalTitle = document.getElementById('modal-title')!;
 const modalDesc = document.getElementById('modal-desc')!;
 const modalActions = document.getElementById('modal-actions')!;
 
+const splashEl = document.getElementById('splash-loading')!;
+const splashBarFill = document.getElementById('splash-bar-fill')!;
+const splashStatus = document.getElementById('splash-status')!;
+const splashPercent = document.getElementById('splash-percent')!;
+
+function setSplashProgress(pct: number, text: string): void {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  splashBarFill.style.width = `${clamped}%`;
+  splashPercent.textContent = `${clamped}%`;
+  splashStatus.textContent = text;
+}
+
 const STORAGE_KEY_LEVEL = 'unloop_jade_level_idx';
 
 function loadSavedLevelIdx(): number {
@@ -185,7 +197,7 @@ const renderer = new JadeBoardRenderer(pixiRoot, {
   },
 });
 
-function loadLevel(idx: number): void {
+function loadLevel(idx: number, autoStartTimer = true): void {
   currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, idx));
   saveLevelIdx(currentLevelIdx);
   engine = new GameEngine(LEVELS[currentLevelIdx]);
@@ -197,7 +209,9 @@ function loadLevel(idx: number): void {
   hideModal();
   renderer.loadLevel(engine);
   updateHud();
-  startTimer();
+  if (autoStartTimer) {
+    startTimer();
+  }
 }
 
 // 按钮绑定
@@ -297,7 +311,25 @@ document.addEventListener(
   { passive: false }
 );
 
-// 启动渲染器
-renderer.init().then(() => {
-  loadLevel(currentLevelIdx);
-});
+// 启动渲染器并驱动真实加载进度
+async function bootstrap(): Promise<void> {
+  setSplashProgress(22, '初始化渲染引擎...');
+  await renderer.init();
+
+  setSplashProgress(48, '加载玉石音效...');
+  await sfx.waitForPreload((done, total) => {
+    setSplashProgress(48 + (done / total) * 28, '加载玉石音效...');
+  }, 1800);
+
+  setSplashProgress(82, '打磨冰种玉环...');
+  // 让出一帧确保进度条先刷到 82%，再构建首关 SDF 纹理
+  await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  loadLevel(currentLevelIdx, false);
+
+  setSplashProgress(100, '准备就绪');
+  await new Promise<void>((r) => window.setTimeout(r, 220));
+  splashEl.classList.add('done');
+  startTimer();
+}
+
+void bootstrap();

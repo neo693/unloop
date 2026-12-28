@@ -440,3 +440,98 @@ body {
   background: #e5d5b5;
   color: #5c3a1e;
 }
+
+/* ==================== 首屏加载进度遮罩 ==================== */
+.splash-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background-color: #e2ede5;
+  background-image:
+    radial-gradient(circle at 82% 24%, rgba(235, 145, 165, 0.18) 0%, rgba(235, 145, 165, 0) 38%),
+    radial-gradient(circle at 18% 28%, rgba(138, 176, 148, 0.24) 0%, rgba(138, 176, 148, 0) 40%),
+    linear-gradient(180deg, #e2ede5 0%, #ecf3ea 52%, #e2ede5 100%);
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.splash-loading.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-card {
+  width: min(280px, 78vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.splash-jade-ring {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 10px solid #2fb869;
+  border-right-color: transparent;
+  box-shadow:
+    inset 0 0 8px rgba(255, 255, 255, 0.7),
+    0 6px 18px rgba(34, 130, 74, 0.28);
+  animation: splashSpin 1.15s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+  margin-bottom: 18px;
+}
+
+@keyframes splashSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.splash-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #5a3a22;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.splash-sub {
+  margin: 6px 0 22px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #4f7a62;
+}
+
+.splash-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(90, 58, 34, 0.14);
+  border: 1.5px solid rgba(169, 124, 76, 0.55);
+  overflow: hidden;
+  padding: 1px;
+}
+
+.splash-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3ac977 0%, #6ee09c 55%, #f0c451 100%);
+  transition: width 0.22s ease-out;
+}
+
+.splash-meta {
+  width: 100%;
+  margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b523b;
+}

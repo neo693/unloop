@@ -42,6 +42,7 @@ export class SoundEngine {
   private rawBuffers = new Map<SampleKey, ArrayBuffer>();
   private buffers = new Map<SampleKey, AudioBuffer>();
   private decoding = new Set<SampleKey>();
+  private preloadPromise: Promise<void> | null = null;
   private silentAudioEl: HTMLAudioElement | null = null;
   private silentElUnlocked = false;
   muted = false;
@@ -66,7 +67,7 @@ export class SoundEngine {
     }
 
     // 页面加载立即拉取 MP3 原始字节，并用 OfflineAudioContext 提前解码
-    this.prefetchAndPredecode();
+    this.preloadPromise = this.prefetchAndPredecode();
 
     const onGesture = () => {
       this.unlock();
@@ -93,34 +94,67 @@ export class SoundEngine {
     }
   }
 
-  private prefetchAndPredecode(): void {
+  /** 等待音频资源拉取与预解码完成（带超时兜底与进度回调） */
+  async waitForPreload(
+    onProgress?: (done: number, total: number) => void,
+    timeoutMs = 2000
+  ): Promise<void> {
+    const keys = Object.keys(SAMPLE_URLS) as SampleKey[];
+    const total = keys.length;
+    if (!this.preloadPromise) {
+      this.preloadPromise = this.prefetchAndPredecode(onProgress);
+    } else if (onProgress) {
+      onProgress(this.rawBuffers.size, total);
+    }
+    await Promise.race([
+      this.preloadPromise,
+      new Promise<void>((r) => window.setTimeout(r, timeoutMs)),
+    ]);
+  }
+
+  private prefetchAndPredecode(
+    onProgress?: (done: number, total: number) => void
+  ): Promise<void> {
     const OfflineCtx =
       window.OfflineAudioContext ||
       (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext })
         .webkitOfflineAudioContext;
     const offline = OfflineCtx ? new OfflineCtx(1, 1, 44100) : null;
+    const keys = Object.keys(SAMPLE_URLS) as SampleKey[];
+    let completed = 0;
 
-    for (const key of Object.keys(SAMPLE_URLS) as SampleKey[]) {
-      fetch(SAMPLE_URLS[key])
-        .then((r) => (r.ok ? r.arrayBuffer() : null))
-        .then((ab) => {
-          if (!ab) return;
-          this.rawBuffers.set(key, ab);
-          const decoder: BaseAudioContext | null = this.ctx ?? offline;
-          if (decoder) {
-            this.decodeFromRaw(key, decoder);
-          }
-        })
-        .catch(() => {});
-    }
+    return Promise.all(
+      keys.map((key) =>
+        fetch(SAMPLE_URLS[key])
+          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .then(async (ab) => {
+            if (!ab) return;
+            this.rawBuffers.set(key, ab);
+            const decoder: BaseAudioContext | null = this.ctx ?? offline;
+            if (decoder) {
+              await this.decodeFromRaw(key, decoder);
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            completed++;
+            onProgress?.(completed, keys.length);
+          })
+      )
+    ).then(() => {});
   }
 
-  private decodeFromRaw(key: SampleKey, decoder: BaseAudioContext): void {
-    if (this.buffers.has(key) || this.decoding.has(key)) return;
+  private decodeFromRaw(
+    key: SampleKey,
+    decoder: BaseAudioContext
+  ): Promise<void> {
+    if (this.buffers.has(key) || this.decoding.has(key)) {
+      return Promise.resolve();
+    }
     const raw = this.rawBuffers.get(key);
-    if (!raw) return;
+    if (!raw) return Promise.resolve();
     this.decoding.add(key);
-    decodeAudioCompat(decoder, raw)
+    return decodeAudioCompat(decoder, raw)
       .then((buf) => {
         this.buffers.set(key, buf);
       })

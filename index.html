@@ -12,6 +12,22 @@
     <title>最强解环王 · 玉环解谜</title>
   </head>
   <body>
+    <!-- 首屏加载遮罩（内联零闪烁，随真实资源与纹理加载进度推进） -->
+    <div id="splash-loading" class="splash-loading">
+      <div class="splash-card">
+        <div class="splash-jade-ring" aria-hidden="true"></div>
+        <h1 class="splash-title">最强解环王</h1>
+        <p class="splash-sub">国风玉环解谜</p>
+        <div class="splash-bar">
+          <div id="splash-bar-fill" class="splash-bar-fill" style="width: 12%"></div>
+        </div>
+        <div class="splash-meta">
+          <span id="splash-status">加载资源中...</span>
+          <span id="splash-percent">12%</span>
+        </div>
+      </div>
+    </div>
+
     <div id="app">
       <!-- 顶部 HUD -->
       <header class="hud-top">
