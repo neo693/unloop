@@ -163,8 +163,8 @@ const renderer = new JadeBoardRenderer(pixiRoot, {
     else sfx.stopRub();
   },
   onStateChanged: () => updateHud(),
-  onClearPraise: (clearedCount, remaining) => {
-    praise.onClear(clearedCount, remaining);
+  onClearPraise: (clearedCount, remaining, pos) => {
+    praise.onClear(clearedCount, remaining, pos);
   },
   onHintCleared: () => {
     hintBannerEl.classList.add('hidden');

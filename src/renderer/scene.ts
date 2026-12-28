@@ -40,7 +40,11 @@ export interface BoardCallbacks {
     kind: 'tick' | 'extract' | 'blocked' | 'rod' | 'ice' | 'win'
   ) => void;
   onDragSound?: (phase: 'start' | 'move' | 'end', speed?: number) => void;
-  onClearPraise?: (clearedCount: number, remaining: number) => void;
+  onClearPraise?: (
+    clearedCount: number,
+    remaining: number,
+    pos?: { x: number; y: number }
+  ) => void;
   onStateChanged?: () => void;
   onHintCleared?: () => void;
   onWin?: () => void;
@@ -1148,10 +1152,15 @@ export class JadeBoardRenderer {
     }
 
     // 抽离飞出的玉环（含连锁自动弹出的自由环）
+    let primaryPraisePos: { x: number; y: number } | undefined;
     res.extractedRingIds.forEach((rid, idx) => {
       const vis = this.ringVisuals.get(rid);
       const ring = this.engine.getRing(rid);
       if (!vis || !ring) return;
+      if (idx === 0) {
+        const gp = this.boardRoot.toGlobal(new Point(vis.baseX, vis.baseY));
+        primaryPraisePos = { x: gp.x, y: gp.y };
+      }
       this.ringVisuals.delete(rid);
 
       vis.root.eventMode = 'none';
@@ -1219,7 +1228,8 @@ export class JadeBoardRenderer {
     if (res.extractedRingIds.length > 0) {
       this.callbacks.onClearPraise?.(
         res.extractedRingIds.length,
-        this.engine.getRemainingCount()
+        this.engine.getRemainingCount(),
+        primaryPraisePos
       );
     }
     if (res.won) {
@@ -1233,6 +1243,7 @@ export class JadeBoardRenderer {
   private animateRodRemoval(rod: RodEntity, res: ExtractionResult): void {
     this.callbacks.onMoveFeedback?.('rod');
     const vis = this.rodVisuals.get(rod.id);
+    let rodPraisePos: { x: number; y: number } | undefined;
     if (vis) {
       this.rodVisuals.delete(rod.id);
       vis.root.eventMode = 'none';
@@ -1247,9 +1258,13 @@ export class JadeBoardRenderer {
         const r = this.engine.getRing(anchor0.ringId);
         if (r) {
           const p = this.cellPos(r.row, r.col);
+          const bx = p.x + vec.x * this.ringRadius;
+          const by = p.y + vec.y * this.ringRadius;
+          const gp = this.boardRoot.toGlobal(new Point(bx, by));
+          rodPraisePos = { x: gp.x, y: gp.y };
           this.fxLayer.burst(
-            p.x + vec.x * this.ringRadius,
-            p.y + vec.y * this.ringRadius,
+            bx,
+            by,
             JADE_PALETTES[rod.color].particle,
             14
           );
@@ -1271,7 +1286,11 @@ export class JadeBoardRenderer {
 
     // 同步处理伴随释放的卡扣、冰层和连锁自由环
     if (res.extractedRingIds.length === 0) {
-      this.callbacks.onClearPraise?.(1, this.engine.getRemainingCount());
+      this.callbacks.onClearPraise?.(
+        1,
+        this.engine.getRemainingCount(),
+        rodPraisePos
+      );
     }
     this.playExtractionEffects(res, 0);
   }
