@@ -1,5 +1,5 @@
 import { CanvasSource, Texture } from 'pixi.js';
-import type { JadeColor } from '../core/types.ts';
+import type { JadeColor, LockColor } from '../core/types.ts';
 
 type RGB = [number, number, number];
 
@@ -867,6 +867,165 @@ export function getRodHaloTexture(
     offsetX: ox,
     offsetY: oy,
   };
+}
+
+export const LOCK_PALETTES: Record<
+  LockColor,
+  { main: string; light: string; dark: string; particle: number }
+> = {
+  gold: {
+    main: '#e8a825',
+    light: '#fff0a8',
+    dark: '#8f5808',
+    particle: 0xffd24d,
+  },
+  crimson: {
+    main: '#dc3b4d',
+    light: '#ffb8c0',
+    dark: '#7d1422',
+    particle: 0xff6b7d,
+  },
+  azure: {
+    main: '#2e8fe0',
+    light: '#b8e4ff',
+    dark: '#144c85',
+    particle: 0x69c4ff,
+  },
+};
+
+/**
+ * 雕花古风钥匙纹理（挂载在钥匙环中央）
+ */
+export function getKeyTexture(color: LockColor): Texture {
+  const key = `key_icon_${color}`;
+  const cached = texCache.get(key);
+  if (cached) return cached;
+
+  const scale = 2;
+  const logical = 44;
+  const [canvas, ctx] = createCanvas(logical * scale, logical * scale);
+  ctx.scale(scale, scale);
+
+  const pal = LOCK_PALETTES[color];
+  ctx.save();
+  ctx.translate(logical / 2, logical / 2);
+  ctx.rotate(-Math.PI / 5);
+
+  ctx.shadowColor = 'rgba(30, 22, 10, 0.35)';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 2;
+
+  const grad = ctx.createLinearGradient(-16, -10, 16, 10);
+  grad.addColorStop(0, pal.light);
+  grad.addColorStop(0.5, pal.main);
+  grad.addColorStop(1, pal.dark);
+
+  // 钥匙柄圆环
+  ctx.beginPath();
+  ctx.arc(-8, 0, 7, 0, Math.PI * 2);
+  ctx.strokeStyle = pal.dark;
+  ctx.lineWidth = 5.5;
+  ctx.stroke();
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  // 钥匙杆 + 齿
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-1, 0);
+  ctx.lineTo(14, 0);
+  ctx.moveTo(9, 0);
+  ctx.lineTo(9, 5.5);
+  ctx.moveTo(13, 0);
+  ctx.lineTo(13, 4.5);
+  ctx.strokeStyle = pal.dark;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // 高光点
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(-10, -4, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const tex = makeHiDpiTexture(canvas, scale);
+  texCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * 雕花古风同色挂锁纹理（挂载在被锁玉环中央）
+ */
+export function getLockTexture(color: LockColor): Texture {
+  const key = `lock_icon_${color}`;
+  const cached = texCache.get(key);
+  if (cached) return cached;
+
+  const scale = 2;
+  const logical = 44;
+  const [canvas, ctx] = createCanvas(logical * scale, logical * scale);
+  ctx.scale(scale, scale);
+
+  const pal = LOCK_PALETTES[color];
+  const cx = logical / 2;
+  const cy = logical / 2 + 3;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(26, 22, 16, 0.38)';
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 2;
+
+  // 锁梁（U 形金属环）
+  ctx.beginPath();
+  ctx.arc(cx, cy - 8, 6.5, Math.PI, 0);
+  ctx.lineTo(cx + 6.5, cy - 3);
+  ctx.moveTo(cx - 6.5, cy - 8);
+  ctx.lineTo(cx - 6.5, cy - 3);
+  ctx.strokeStyle = pal.dark;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = pal.light;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  // 锁身
+  const grad = ctx.createLinearGradient(cx - 10, cy - 4, cx + 10, cy + 12);
+  grad.addColorStop(0, pal.light);
+  grad.addColorStop(0.45, pal.main);
+  grad.addColorStop(1, pal.dark);
+
+  drawRoundedRect(ctx, cx - 10.5, cy - 4, 21, 16.5, 4.5);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  drawRoundedRect(ctx, cx - 10.5, cy - 4, 21, 16.5, 4.5);
+  ctx.strokeStyle = pal.dark;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // 锁孔
+  ctx.fillStyle = '#332012';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 2.5, 2.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx - 1.2, cy + 3.5);
+  ctx.lineTo(cx + 1.2, cy + 3.5);
+  ctx.lineTo(cx + 1.8, cy + 8.5);
+  ctx.lineTo(cx - 1.8, cy + 8.5);
+  ctx.closePath();
+  ctx.fill();
+
+  const tex = makeHiDpiTexture(canvas, scale);
+  texCache.set(key, tex);
+  return tex;
 }
 
 function drawRoundedRect(

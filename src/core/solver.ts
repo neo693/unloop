@@ -83,6 +83,24 @@ export function solveLevel(
 
   const initialIce = level.rings.map((r) => r.iceHp ?? 0);
   const isClosed = level.rings.map((r) => Boolean(r.closed));
+  const lockedByColor = level.rings.map((r) => r.lockedByColor ?? null);
+  // 每种颜色的钥匙环索引列表（同色任意钥匙环移走即可开锁）
+  const keyRingIndicesByColor = new Map<string, number[]>();
+  level.rings.forEach((r, i) => {
+    if (r.keyColor) {
+      const list = keyRingIndicesByColor.get(r.keyColor) ?? [];
+      list.push(i);
+      keyRingIndicesByColor.set(r.keyColor, list);
+    }
+  });
+
+  function isLocked(ringIdx: number, ringMask: bigint): boolean {
+    const color = lockedByColor[ringIdx];
+    if (!color) return false;
+    const keyIndices = keyRingIndicesByColor.get(color);
+    if (!keyIndices || keyIndices.length === 0) return false;
+    return !keyIndices.some((ki) => (ringMask & (1n << BigInt(ki))) !== 0n);
+  }
 
   let startRingMask = 0n;
   level.rings.forEach((r, i) => {
@@ -126,7 +144,7 @@ export function solveLevel(
       for (let i = 0; i < nRings; i++) {
         const bit = 1n << BigInt(i);
         if ((rMask & bit) !== 0n) continue;
-        if (remainingIce(i, rMask, rodMask) > 0) continue;
+        if (remainingIce(i, rMask, rodMask) > 0 || isLocked(i, rMask)) continue;
 
         let activeCount = 0;
         for (const link of ringLinks[i]) {
@@ -193,7 +211,11 @@ export function solveLevel(
       let canPull = true;
       for (const rIdx of rodAnchors[j]) {
         if ((cur.ringMask & (1n << BigInt(rIdx))) !== 0n) continue;
-        if (isClosed[rIdx] || remainingIce(rIdx, cur.ringMask, cur.rodMask) > 0) {
+        if (
+          isClosed[rIdx] ||
+          remainingIce(rIdx, cur.ringMask, cur.rodMask) > 0 ||
+          isLocked(rIdx, cur.ringMask)
+        ) {
           canPull = false;
           break;
         }
@@ -244,7 +266,13 @@ export function solveLevel(
     for (let i = 0; i < nRings; i++) {
       const bit = 1n << BigInt(i);
       if ((cur.ringMask & bit) !== 0n) continue;
-      if (isClosed[i] || remainingIce(i, cur.ringMask, cur.rodMask) > 0) continue;
+      if (
+        isClosed[i] ||
+        remainingIce(i, cur.ringMask, cur.rodMask) > 0 ||
+        isLocked(i, cur.ringMask)
+      ) {
+        continue;
+      }
 
       let activeCount = 0;
       let singleExtractDir: Dir | null = null;

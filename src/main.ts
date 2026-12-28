@@ -8,6 +8,7 @@ import { PraiseManager } from './ui/praise.ts';
 
 const pixiRoot = document.getElementById('pixi-root')!;
 const levelTitleEl = document.getElementById('level-title')!;
+const levelSubtitleEl = document.getElementById('level-subtitle')!;
 const timerFillEl = document.getElementById('timer-fill')!;
 const timerTextEl = document.getElementById('timer-text')!;
 const progressBadgeEl = document.getElementById('progress-badge')!;
@@ -117,6 +118,12 @@ function openModal(
 
 function updateHud(): void {
   levelTitleEl.textContent = engine.state.title;
+  if (engine.state.subtitle) {
+    levelSubtitleEl.textContent = engine.state.subtitle;
+    levelSubtitleEl.classList.remove('hidden');
+  } else {
+    levelSubtitleEl.classList.add('hidden');
+  }
   progressBadgeEl.textContent = `剩余 ${engine.getRemainingCount()}`;
   countRemoveEl.textContent = `${removeCharges}`;
   countHintEl.textContent = `${hintCharges}`;

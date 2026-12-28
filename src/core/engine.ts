@@ -2,6 +2,7 @@ import { dirToAngle, isGapAligned, normalizeAngle, oppositeDir } from './math.ts
 import type {
   ClaspEntity,
   ExtractionResult,
+  KeyUnlockEvent,
   LevelConfig,
   RingClaspRef,
   RingEntity,
@@ -128,6 +129,7 @@ export class GameEngine {
     const ring = this.ringMap.get(ringId);
     if (!ring || ring.removed || ring.closed) return false;
     if ((ring.iceHp ?? 0) > 0) return false;
+    if (ring.lockedByColor) return false;
     if (this.isBlockedByOwnedClasp(ringId)) return false;
     return true;
   }
@@ -147,7 +149,9 @@ export class GameEngine {
     toleranceRad = 0.24
   ): { clasp: ClaspEntity | null; targetAngle: number } | null {
     const ring = this.ringMap.get(ringId);
-    if (!ring || ring.removed || (ring.iceHp ?? 0) > 0) return null;
+    if (!ring || ring.removed || (ring.iceHp ?? 0) > 0 || ring.lockedByColor) {
+      return null;
+    }
 
     const anchored = this.getAnchoredClaspsForRing(ringId);
     if (anchored.length === 0) {
@@ -176,7 +180,13 @@ export class GameEngine {
     toleranceRad = 0.24
   ): { detachedClaspIds: string[]; cascadeResult: ExtractionResult | null } {
     const ring = this.ringMap.get(ringId);
-    if (!ring || ring.removed || ring.closed || (ring.iceHp ?? 0) > 0) {
+    if (
+      !ring ||
+      ring.removed ||
+      ring.closed ||
+      (ring.iceHp ?? 0) > 0 ||
+      ring.lockedByColor
+    ) {
       return { detachedClaspIds: [], cascadeResult: null };
     }
 
@@ -208,11 +218,12 @@ export class GameEngine {
     }
 
     // 甩掉悬空双头扣后，如果该环已无任何卡扣且无自身一体扣阻塞，触发自由弹出
-    const active = this.getActiveClaspsForRing(ringId);
+    const active = this.getAnchoredClaspsForRing(ringId);
     if (active.length === 0) {
       const extractedRingIds: string[] = [];
       const removedClaspIds: string[] = [];
-      this.collectCascadeFreeRings(extractedRingIds, removedClaspIds);
+      const unlockedEvents: KeyUnlockEvent[] = [];
+      this.collectCascadeFreeRings(extractedRingIds, removedClaspIds, unlockedEvents);
       if (extractedRingIds.length > 0) {
         return {
           detachedClaspIds,
@@ -220,6 +231,7 @@ export class GameEngine {
             extractedRingIds,
             removedClaspIds,
             meltedRingIds: [],
+            unlockedEvents,
             won: this.isWon(),
           },
         };
@@ -255,9 +267,14 @@ export class GameEngine {
     const ring = this.ringMap.get(ringId)!;
     ring.removed = true;
     ring.iceHp = 0;
+    ring.lockedByColor = undefined;
 
     const extractedRingIds: string[] = [ringId];
     const removedClaspIds: string[] = [];
+    const unlockedEvents: KeyUnlockEvent[] = [];
+
+    // 若该环携带钥匙，自动解开场上所有同色锁
+    this.triggerKeyUnlock(ring, unlockedEvents);
 
     for (const c of this.state.clasps) {
       if (c.removed) continue;
@@ -294,15 +311,34 @@ export class GameEngine {
 
     const meltedRingIds = this.decrementIce();
     if (allowCascade) {
-      this.collectCascadeFreeRings(extractedRingIds, removedClaspIds);
+      this.collectCascadeFreeRings(extractedRingIds, removedClaspIds, unlockedEvents);
     }
 
     return {
       extractedRingIds,
       removedClaspIds,
       meltedRingIds,
+      unlockedEvents,
       won: this.isWon(),
     };
+  }
+
+  private triggerKeyUnlock(
+    ring: RingEntity,
+    unlockedEvents: KeyUnlockEvent[]
+  ): void {
+    if (!ring.keyColor) return;
+    const color = ring.keyColor;
+    const toRingIds: string[] = [];
+    for (const target of this.state.rings) {
+      if (!target.removed && target.lockedByColor === color) {
+        target.lockedByColor = undefined;
+        toRingIds.push(target.id);
+      }
+    }
+    if (toRingIds.length > 0) {
+      unlockedEvents.push({ color, fromRingId: ring.id, toRingIds });
+    }
   }
 
   /** 判断异形玉杆是否已满足拉出条件（所有未移除锚点环缺口均已对准玉杆入口） */
@@ -317,7 +353,7 @@ export class GameEngine {
     for (const anchor of rod.anchors) {
       const ring = this.ringMap.get(anchor.ringId);
       if (!ring || ring.removed) continue;
-      if (ring.closed || (ring.iceHp ?? 0) > 0) {
+      if (ring.closed || (ring.iceHp ?? 0) > 0 || ring.lockedByColor) {
         blockingRingIds.push(ring.id);
         continue;
       }
@@ -338,6 +374,7 @@ export class GameEngine {
     rod.removed = true;
     const extractedRingIds: string[] = [];
     const removedClaspIds: string[] = [];
+    const unlockedEvents: KeyUnlockEvent[] = [];
 
     for (const c of this.state.clasps) {
       if (!c.removed && c.kind === 'rod' && c.rodId === rodId) {
@@ -348,13 +385,14 @@ export class GameEngine {
 
     const meltedRingIds = this.decrementIce();
     if (!force) {
-      this.collectCascadeFreeRings(extractedRingIds, removedClaspIds);
+      this.collectCascadeFreeRings(extractedRingIds, removedClaspIds, unlockedEvents);
     }
 
     return {
       extractedRingIds,
       removedClaspIds,
       meltedRingIds,
+      unlockedEvents,
       won: this.isWon(),
     };
   }
@@ -370,20 +408,22 @@ export class GameEngine {
     return melted;
   }
 
-  /** 连锁收集所有“冰已融且 0 锚定卡扣”的自由环 */
+  /** 连锁收集所有“冰已融、无锁且 0 锚定卡扣”的自由环 */
   private collectCascadeFreeRings(
     extractedRingIds: string[],
-    removedClaspIds: string[]
+    removedClaspIds: string[],
+    unlockedEvents: KeyUnlockEvent[]
   ): void {
     let changed = true;
     while (changed) {
       changed = false;
       for (const r of this.state.rings) {
-        if (r.removed || (r.iceHp ?? 0) > 0) continue;
+        if (r.removed || (r.iceHp ?? 0) > 0 || r.lockedByColor) continue;
         const anchored = this.getAnchoredClaspsForRing(r.id);
         if (anchored.length === 0) {
           r.removed = true;
           extractedRingIds.push(r.id);
+          this.triggerKeyUnlock(r, unlockedEvents);
           // 同时清理挂在该环上的所有残余悬空双头扣或自身一体扣
           for (const c of this.state.clasps) {
             if (c.removed) continue;

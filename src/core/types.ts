@@ -9,6 +9,8 @@ export type JadeColor =
   | 'blue'
   | 'red';
 
+export type LockColor = 'gold' | 'crimson' | 'azure';
+
 export interface RingEntity {
   id: string;
   row: number;
@@ -18,10 +20,14 @@ export interface RingEntity {
   closed?: boolean;
   /** 当前缺口中心朝向（弧度，0=右, π/2=下, π=左, -π/2=上） */
   angle: number;
-  /** 缺口开口总弧度（默认约 0.85 rad ≈ 49°） */
+  /** 缺口开口总弧度（默认约 1.04 rad ≈ 60°） */
   gapAngle: number;
   /** 冰层耐久（>0 时锁定不可旋转/脱扣，其他环或玉杆移除时 -1） */
   iceHp?: number;
+  /** 若携带同色钥匙，该环脱出时自动解开场上所有同色玉锁 */
+  keyColor?: LockColor;
+  /** 若被同色玉锁锁定，须先解开对应钥匙环才可旋转/脱扣 */
+  lockedByColor?: LockColor;
   removed: boolean;
 }
 
@@ -80,6 +86,7 @@ export interface RodEntity {
 export interface LevelConfig {
   id: number;
   title: string;
+  subtitle?: string;
   rows: number;
   cols: number;
   timeLimitSec: number;
@@ -94,10 +101,17 @@ export interface RingClaspRef {
   angle: number;
 }
 
+export interface KeyUnlockEvent {
+  color: LockColor;
+  fromRingId: string;
+  toRingIds: string[];
+}
+
 export interface ExtractionResult {
   extractedRingIds: string[];
   removedClaspIds: string[];
   meltedRingIds: string[];
+  unlockedEvents: KeyUnlockEvent[];
   won: boolean;
 }
 

@@ -28,11 +28,14 @@ import {
   getIceRingTexture,
   getJadeRingTexture,
   getJadeRodTexture,
+  getKeyTexture,
+  getLockTexture,
   getRingHaloTexture,
   getRingShadowTexture,
   getRodHaloTexture,
   getSilverClaspTexture,
   JADE_PALETTES,
+  LOCK_PALETTES,
 } from './textures.ts';
 import { Ease, TweenManager } from './tween.ts';
 
@@ -66,6 +69,9 @@ interface RingVisual {
   glow: Graphics;
   iceSprite?: Sprite;
   iceLabel?: Text;
+  keySprite?: Sprite;
+  lockSprite?: Sprite;
+  lockRingGfx?: Graphics;
   baseX: number;
   baseY: number;
 }
@@ -302,18 +308,23 @@ export class JadeBoardRenderer {
   private computeLayout(): void {
     const { rows, cols, rods } = this.engine.state;
     const hasRightRod = rods.some((r) => r.exitDir === 'right');
-    const padLeft = 42;
+    const hasLeftRod = rods.some((r) => r.exitDir === 'left');
+    const hasUpRod = rods.some((r) => r.exitDir === 'up');
+    const hasDownRod = rods.some((r) => r.exitDir === 'down');
+
+    const padLeft = hasLeftRod ? 72 : 42;
     const padRight = hasRightRod ? 72 : 42;
-    const padY = 44;
+    const padTop = hasUpRod ? 72 : 44;
+    const padBottom = hasDownRod ? 72 : 44;
 
     this.cellSize = 88;
     this.ringRadius = 36;
     this.tubeWidth = 13.5;
 
     this.gridOriginX = padLeft + this.cellSize / 2;
-    this.gridOriginY = padY + this.cellSize / 2;
+    this.gridOriginY = padTop + this.cellSize / 2;
     this.boardW = padLeft + cols * this.cellSize + padRight;
-    this.boardH = padY * 2 + rows * this.cellSize;
+    this.boardH = padTop + rows * this.cellSize + padBottom;
   }
 
   private cellPos(row: number, col: number): { x: number; y: number } {
@@ -458,6 +469,28 @@ export class JadeBoardRenderer {
         root.addChild(iceLabel);
       }
 
+      let keySprite: Sprite | undefined;
+      if (ring.keyColor) {
+        keySprite = new Sprite(getKeyTexture(ring.keyColor));
+        keySprite.anchor.set(0.5);
+        root.addChild(keySprite);
+      }
+
+      let lockSprite: Sprite | undefined;
+      let lockRingGfx: Graphics | undefined;
+      if (ring.lockedByColor) {
+        const lPal = LOCK_PALETTES[ring.lockedByColor];
+        lockRingGfx = new Graphics();
+        lockRingGfx
+          .circle(0, 0, this.ringRadius)
+          .stroke({ color: lPal.particle, width: 3, alpha: 0.72 });
+        root.addChild(lockRingGfx);
+
+        lockSprite = new Sprite(getLockTexture(ring.lockedByColor));
+        lockSprite.anchor.set(0.5);
+        root.addChild(lockSprite);
+      }
+
       root.on('pointerdown', (e: FederatedPointerEvent) => {
         this.onRingPointerDown(ring.id, e);
       });
@@ -474,6 +507,9 @@ export class JadeBoardRenderer {
         glow,
         iceSprite,
         iceLabel,
+        keySprite,
+        lockSprite,
+        lockRingGfx,
         baseX: pos.x,
         baseY: pos.y,
       });
@@ -499,46 +535,76 @@ export class JadeBoardRenderer {
         };
       });
 
-      // 构建平滑圆角折线点列用于 SDF 冰种玉杆纹理生成
+      // 构建平滑圆角折线点列（支持上下左右 4 个方向的 U 型 / L 型异形玉杆）
       const pts: { x: number; y: number }[] = [];
+      const ev = dirToVec(rod.exitDir);
+      // 垂直于 exitDir 的切向单位向量（用于 U 杆连桥与 L 杆弯钩）
+      const tv = { x: -ev.y, y: ev.x };
+
+      const pushCorner = (
+        from: { x: number; y: number },
+        corner: { x: number; y: number },
+        to: { x: number; y: number },
+        cr: number
+      ) => {
+        const d1x = corner.x - from.x;
+        const d1y = corner.y - from.y;
+        const l1 = Math.hypot(d1x, d1y) || 1;
+        const d2x = to.x - corner.x;
+        const d2y = to.y - corner.y;
+        const l2 = Math.hypot(d2x, d2y) || 1;
+        const pA = {
+          x: corner.x - (d1x / l1) * cr,
+          y: corner.y - (d1y / l1) * cr,
+        };
+        const pB = {
+          x: corner.x + (d2x / l2) * cr,
+          y: corner.y + (d2y / l2) * cr,
+        };
+        pts.push(pA);
+        for (let i = 1; i <= 3; i++) {
+          const t = i / 4;
+          const omt = 1 - t;
+          pts.push({
+            x: omt * omt * pA.x + 2 * omt * t * corner.x + t * t * pB.x,
+            y: omt * omt * pA.y + 2 * omt * t * corner.y + t * t * pB.y,
+          });
+        }
+        pts.push(pB);
+      };
+
       if (rod.shape === 'U' && anchorPts.length >= 2) {
         const p0 = anchorPts[0];
         const p1 = anchorPts[1];
-        const barX = Math.max(p0.entryX, p1.entryX) + 42;
+        const ext = 42;
+        const c0 = {
+          x: p0.entryX + ev.x * ext,
+          y: p0.entryY + ev.y * ext,
+        };
+        const c1 = {
+          x: p1.entryX + ev.x * ext,
+          y: p1.entryY + ev.y * ext,
+        };
         const cr = 12;
         pts.push({ x: p0.innerX, y: p0.innerY });
-        pts.push({ x: barX - cr, y: p0.innerY });
-        for (let i = 1; i <= 4; i++) {
-          const a = -Math.PI / 2 + (Math.PI / 2) * (i / 4);
-          pts.push({
-            x: barX - cr + Math.cos(a) * cr,
-            y: p0.innerY + cr + Math.sin(a) * cr,
-          });
-        }
-        pts.push({ x: barX, y: p1.innerY - cr });
-        for (let i = 1; i <= 4; i++) {
-          const a = (Math.PI / 2) * (i / 4);
-          pts.push({
-            x: barX - cr + Math.cos(a) * cr,
-            y: p1.innerY - cr + Math.sin(a) * cr,
-          });
-        }
+        pushCorner({ x: p0.innerX, y: p0.innerY }, c0, c1, cr);
+        pushCorner(c0, c1, { x: p1.innerX, y: p1.innerY }, cr);
         pts.push({ x: p1.innerX, y: p1.innerY });
       } else if (anchorPts.length >= 1) {
         const p0 = anchorPts[0];
-        const bendX = p0.entryX + 54;
-        const tailY = p0.innerY + 52;
-        const cr = 12;
+        const ext = 52;
+        const bend = {
+          x: p0.entryX + ev.x * ext,
+          y: p0.entryY + ev.y * ext,
+        };
+        // L 杆弯尾默认朝顺时针切向伸展（向右出时向下弯、向左出时向上弯、向下出时向左弯、向上出时向右弯）
+        const tail = {
+          x: bend.x + tv.x * 48,
+          y: bend.y + tv.y * 48,
+        };
         pts.push({ x: p0.innerX, y: p0.innerY });
-        pts.push({ x: bendX - cr, y: p0.innerY });
-        for (let i = 1; i <= 4; i++) {
-          const a = -Math.PI / 2 + (Math.PI / 2) * (i / 4);
-          pts.push({
-            x: bendX - cr + Math.cos(a) * cr,
-            y: p0.innerY + cr + Math.sin(a) * cr,
-          });
-        }
-        pts.push({ x: bendX, y: tailY });
+        pushCorner({ x: p0.innerX, y: p0.innerY }, bend, tail, 12);
+        pts.push(tail);
       }
 
       const rodThick = 13.5;
@@ -723,6 +789,7 @@ export class JadeBoardRenderer {
     const blockedByOwned =
       !ring.closed &&
       (ring.iceHp ?? 0) <= 0 &&
+      !ring.lockedByColor &&
       this.engine.isBlockedByOwnedClasp(ringId);
 
     if (!this.engine.canRotateRing(ringId) && !blockedByOwned) {
@@ -1292,6 +1359,60 @@ export class JadeBoardRenderer {
         },
       });
     });
+
+    // 钥匙飞向同色玉锁的解锁动画
+    if (res.unlockedEvents.length > 0) {
+      for (const ev of res.unlockedEvents) {
+        const fromRing = this.engine.getRing(ev.fromRingId);
+        const fromPos = fromRing
+          ? this.cellPos(fromRing.row, fromRing.col)
+          : { x: this.boardW / 2, y: this.boardH / 2 };
+        const lPal = LOCK_PALETTES[ev.color];
+
+        for (const tid of ev.toRingIds) {
+          const targetVis = this.ringVisuals.get(tid);
+          const targetRing = this.engine.getRing(tid);
+          if (!targetRing) continue;
+          const toPos = this.cellPos(targetRing.row, targetRing.col);
+
+          const flyKey = new Sprite(getKeyTexture(ev.color));
+          flyKey.anchor.set(0.5);
+          flyKey.position.set(fromPos.x, fromPos.y);
+          this.fxLayer.container.addChild(flyKey);
+
+          const ctrlX = (fromPos.x + toPos.x) / 2;
+          const ctrlY = Math.min(fromPos.y, toPos.y) - 48;
+          this.tweens.add({
+            duration: 0.44,
+            ease: Ease.inOutQuad,
+            onUpdate: (t) => {
+              const omt = 1 - t;
+              flyKey.position.set(
+                omt * omt * fromPos.x + 2 * omt * t * ctrlX + t * t * toPos.x,
+                omt * omt * fromPos.y + 2 * omt * t * ctrlY + t * t * toPos.y
+              );
+              flyKey.rotation = t * Math.PI * 2;
+              flyKey.scale.set(1.1 + 0.25 * Math.sin(t * Math.PI));
+            },
+            onComplete: () => {
+              flyKey.destroy();
+              this.fxLayer.burst(toPos.x, toPos.y, lPal.particle, 16);
+              this.callbacks.onMoveFeedback?.('ice');
+              if (targetVis) {
+                if (targetVis.lockSprite) {
+                  targetVis.lockSprite.destroy();
+                  targetVis.lockSprite = undefined;
+                }
+                if (targetVis.lockRingGfx) {
+                  targetVis.lockRingGfx.destroy();
+                  targetVis.lockRingGfx = undefined;
+                }
+              }
+            },
+          });
+        }
+      }
+    }
 
     // 更新冰层融化表现
     if (res.meltedRingIds.length > 0) {

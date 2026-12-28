@@ -1,6 +1,6 @@
 @font-face {
   font-family: 'GuofengCalligraphy';
-  src: url('/fonts/guofeng-calligraphy-v2.woff2') format('woff2');
+  src: url('/fonts/guofeng-calligraphy-v3.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -113,17 +113,28 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 5px 28px;
+  gap: 8px;
+  padding: 5px 20px;
   background: linear-gradient(180deg, #fcf5e6 0%, #f0e1c4 100%);
   border: 2px solid #a97c4c;
   border-radius: 999px;
   font-family: 'GuofengCalligraphy', 'Songti SC', serif;
-  font-size: 23px;
+  font-size: 22px;
   font-weight: 400;
-  letter-spacing: 3px;
+  letter-spacing: 2px;
   color: #6b4322;
   box-shadow: 0 3px 10px rgba(90, 58, 34, 0.16), inset 0 1px 0 #ffffff;
+}
+
+.level-subtitle {
+  font-size: 16px;
+  color: #9e6224;
+  padding-left: 6px;
+  border-left: 1.5px solid rgba(169, 124, 76, 0.45);
+  letter-spacing: 1px;
+}
+.level-subtitle.hidden {
+  display: none;
 }
 
 .plaque-ornament {
