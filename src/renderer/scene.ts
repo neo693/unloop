@@ -122,10 +122,12 @@ export class JadeBoardRenderer {
 
   private dragRing: {
     ringId: string;
+    pointerId: number;
     startPointer: Point;
-    prevAngle: number;
+    prevPointer: Point;
     prevTime: number;
     movedDist: number;
+    totalRotated: number;
     /** 若被自身一体银扣顶住，拖动时仅允许小幅弹性扭动并回弹 */
     blockedByOwned: boolean;
     elasticOffset: number;
@@ -133,6 +135,7 @@ export class JadeBoardRenderer {
 
   private dragRod: {
     rodId: string;
+    pointerId: number;
     startLocal: Point;
     prevOffset: number;
     prevTime: number;
@@ -169,9 +172,11 @@ export class JadeBoardRenderer {
 
     this.app.stage.eventMode = 'static';
     this.app.stage.hitArea = this.app.screen;
-    this.app.stage.on('pointermove', this.onStagePointerMove);
+    this.app.stage.on('pointerdown', this.onStagePointerDown);
+    this.app.stage.on('globalpointermove', this.onStagePointerMove);
     this.app.stage.on('pointerup', this.onStagePointerUp);
     this.app.stage.on('pointerupoutside', this.onStagePointerUp);
+    this.app.stage.on('pointercancel', this.onStagePointerUp);
 
     this.app.ticker.add((ticker) => {
       const dt = Math.min(0.05, ticker.deltaMS / 1000);
@@ -557,15 +562,16 @@ export class JadeBoardRenderer {
       const rodSprite = new Sprite(texture);
       rodSprite.position.set(offsetX, offsetY);
 
-      // 隐形加粗热区
+      // 隐形加粗热区：只覆盖玉环外侧把手段，避免抢占相邻粉环/蓝环的旋转触控
       const hitGfx = new Graphics();
-      pts.forEach((p, idx) => {
+      const handlePts = pts.slice(1);
+      handlePts.forEach((p, idx) => {
         if (idx === 0) hitGfx.moveTo(p.x, p.y);
         else hitGfx.lineTo(p.x, p.y);
       });
       hitGfx.stroke({
         color: 0xffffff,
-        width: rodThick + 24,
+        width: rodThick + 26,
         alpha: 0.001,
         cap: 'round',
         join: 'round',
@@ -660,9 +666,32 @@ export class JadeBoardRenderer {
     }
   }
 
+  /** 空白缝隙兜底拾取：手指点在两环边缘缝隙时自动就近命中最近的有效玉环 */
+  private onStagePointerDown = (e: FederatedPointerEvent): void => {
+    if (this.dragRing || this.dragRod) return;
+    const local = this.boardRoot.toLocal(e.global);
+    let bestId: string | null = null;
+    let bestDist = this.cellSize * 0.56;
+    for (const [id, vis] of this.ringVisuals) {
+      const ring = this.engine.getRing(id);
+      if (!ring || ring.removed) continue;
+      const d = Math.hypot(local.x - vis.baseX, local.y - vis.baseY);
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = id;
+      }
+    }
+    if (bestId) {
+      this.onRingPointerDown(bestId, e);
+    }
+  };
+
   private onRingPointerDown(ringId: string, e: FederatedPointerEvent): void {
     e.stopPropagation();
     this.markInteracted();
+
+    // 立即打断该环正在进行的轻点旋转补间，避免补间与手指抢控制权
+    this.tweens.cancelTag(`rot_${ringId}`);
 
     const ring = this.engine.getRing(ringId);
     if (!ring || ring.removed) return;
@@ -702,15 +731,15 @@ export class JadeBoardRenderer {
     }
 
     const local = this.boardRoot.toLocal(e.global);
-    const vis = this.ringVisuals.get(ringId)!;
-    const prevAngle = Math.atan2(local.y - vis.baseY, local.x - vis.baseX);
 
     this.dragRing = {
       ringId,
+      pointerId: e.pointerId,
       startPointer: local.clone(),
-      prevAngle,
+      prevPointer: local.clone(),
       prevTime: performance.now(),
       movedDist: 0,
+      totalRotated: 0,
       blockedByOwned,
       elasticOffset: 0,
     };
@@ -722,6 +751,7 @@ export class JadeBoardRenderer {
   private onRodPointerDown(rodId: string, e: FederatedPointerEvent): void {
     e.stopPropagation();
     this.markInteracted();
+    this.tweens.cancelTag(`rod_${rodId}`);
 
     const rod = this.engine.getRod(rodId);
     if (!rod || rod.removed) return;
@@ -739,6 +769,7 @@ export class JadeBoardRenderer {
     const local = this.boardRoot.toLocal(e.global);
     this.dragRod = {
       rodId,
+      pointerId: e.pointerId,
       startLocal: local.clone(),
       prevOffset: 0,
       prevTime: performance.now(),
@@ -752,6 +783,7 @@ export class JadeBoardRenderer {
     const local = this.boardRoot.toLocal(e.global);
 
     if (this.dragRing) {
+      if (e.pointerId !== this.dragRing.pointerId) return;
       const { ringId } = this.dragRing;
       const ring = this.engine.getRing(ringId);
       const vis = this.ringVisuals.get(ringId);
@@ -760,9 +792,11 @@ export class JadeBoardRenderer {
         return;
       }
 
-      const dx = local.x - vis.baseX;
-      const dy = local.y - vis.baseY;
-      const distFromCenter = Math.hypot(dx, dy);
+      const prevP = this.dragRing.prevPointer;
+      const stepX = local.x - prevP.x;
+      const stepY = local.y - prevP.y;
+      this.dragRing.prevPointer = local.clone();
+
       this.dragRing.movedDist = Math.max(
         this.dragRing.movedDist,
         Math.hypot(
@@ -771,23 +805,37 @@ export class JadeBoardRenderer {
         )
       );
 
-      // 圆心死区，避免靠近圆心时 atan2 抖动
-      if (distFromCenter < this.ringRadius * 0.22) return;
+      if (Math.hypot(stepX, stepY) < 0.25) return;
 
       const nowMs = performance.now();
       const dtSec = Math.max(0.008, (nowMs - this.dragRing.prevTime) / 1000);
       this.dragRing.prevTime = nowMs;
 
-      const currAngle = Math.atan2(dy, dx);
-      const delta = shortestAngleDelta(this.dragRing.prevAngle, currAngle);
-      this.dragRing.prevAngle = currAngle;
+      // 极坐标 + 切向力矩混合算法（r × Δp / max(r², minR²)）：
+      // 无圆心死区、无奇点跳变，手指从圆心附近或切线直划都极度跟手
+      const rx = (prevP.x + local.x) * 0.5 - vis.baseX;
+      const ry = (prevP.y + local.y) * 0.5 - vis.baseY;
+      const r2 = rx * rx + ry * ry;
+      const minR2 = (this.ringRadius * 0.65) ** 2;
+      let delta: number;
+      if (r2 >= this.ringRadius * this.ringRadius * 0.45) {
+        const a0 = Math.atan2(prevP.y - vis.baseY, prevP.x - vis.baseX);
+        const a1 = Math.atan2(local.y - vis.baseY, local.x - vis.baseX);
+        delta = shortestAngleDelta(a0, a1) * 1.15;
+      } else {
+        // 靠近圆心时平滑过渡到切向力矩，手指横划也能自然旋转
+        const cross = rx * stepY - ry * stepX;
+        delta = (cross / Math.max(r2, minR2)) * 1.35;
+      }
 
-      if (Math.abs(delta) > 0.001) {
+      // 单帧限幅防极端跳变
+      delta = Math.max(-0.65, Math.min(0.65, delta));
+
+      if (Math.abs(delta) > 0.0008) {
         if (this.dragRing.blockedByOwned) {
-          // 被自身一体银扣顶住邻居：环与一体银扣共同小幅弹性扭动（±4.3°），无法穿模转过去
           const nextOff = Math.max(
             -0.075,
-            Math.min(0.075, this.dragRing.elasticOffset + delta * 0.28)
+            Math.min(0.075, this.dragRing.elasticOffset + delta * 0.3)
           );
           this.dragRing.elasticOffset = nextOff;
           const visualAngle = ring.angle + nextOff;
@@ -797,50 +845,64 @@ export class JadeBoardRenderer {
           return;
         }
 
-        const nextAngle = normalizeAngle(ring.angle + delta);
-        // 旋转碰撞限位：若该环焊有一体单头银扣，禁止该银扣穿过本环上其他尚未移除的固定卡扣
-        if (this.wouldOwnedClaspCollide(ringId, vis, nextAngle)) {
-          this.callbacks.onDragSound?.('end');
-          this.callbacks.onMoveFeedback?.('blocked');
-          return;
+        // 子步进碰撞贴边：快速甩动时平滑滑到精确碰撞边界，而不是整帧丢弃造成卡顿
+        const steps = Math.max(1, Math.ceil(Math.abs(delta) / 0.03));
+        const subDelta = delta / steps;
+        let finalAngle = ring.angle;
+        let hitBoundary = false;
+        for (let s = 0; s < steps; s++) {
+          const cand = normalizeAngle(finalAngle + subDelta);
+          if (this.wouldOwnedClaspCollide(ringId, vis, cand)) {
+            hitBoundary = true;
+            break;
+          }
+          finalAngle = cand;
         }
 
-        this.engine.setRingAngle(ringId, nextAngle);
-        vis.sprite.rotation = nextAngle;
-        vis.shadow.rotation = nextAngle;
-        vis.attachedGroup.rotation = nextAngle - vis.initialAngle;
+        const applied = shortestAngleDelta(ring.angle, finalAngle);
+        if (Math.abs(applied) > 0.0005) {
+          this.dragRing.totalRotated += Math.abs(applied);
+          this.engine.setRingAngle(ringId, finalAngle);
+          vis.sprite.rotation = finalAngle;
+          vis.shadow.rotation = finalAngle;
+          vis.attachedGroup.rotation = finalAngle - vis.initialAngle;
 
-        // 按实时角速度驱动连续玉石-金属摩擦音效
-        const angSpeed = Math.abs(delta) / dtSec;
-        this.callbacks.onDragSound?.('move', Math.min(1, angSpeed / 10));
+          const angSpeed = Math.abs(applied) / dtSec;
+          this.callbacks.onDragSound?.('move', Math.min(1, angSpeed / 10));
 
-        // 实时检查是否甩掉了另一端已空的悬空双头扣
-        const loose = this.engine.tryDetachLoosePairClasps(ringId, 0.16);
-        if (loose.detachedClaspIds.length > 0) {
-          this.animateDetachedClasps(loose.detachedClaspIds, nextAngle);
-          if (loose.cascadeResult) {
+          const loose = this.engine.tryDetachLoosePairClasps(ringId, 0.2);
+          if (loose.detachedClaspIds.length > 0) {
+            this.animateDetachedClasps(loose.detachedClaspIds, finalAngle);
+            if (loose.cascadeResult) {
+              this.dragRing = null;
+              this.callbacks.onDragSound?.('end');
+              this.playExtractionEffects(loose.cascadeResult, finalAngle);
+              return;
+            }
+          }
+
+          this.updateNearAlignGlow(ring, vis);
+
+          const liveRes = this.engine.tryExtractRing(ringId, 0.18);
+          if (liveRes) {
+            const extractAngle = ring.angle;
             this.dragRing = null;
             this.callbacks.onDragSound?.('end');
-            this.playExtractionEffects(loose.cascadeResult, nextAngle);
+            this.playExtractionEffects(liveRes, extractAngle);
             return;
           }
         }
 
-        this.updateNearAlignGlow(ring, vis);
-
-        // 拖拽过程中非常精准对准单扣时，丝滑实时脱扣
-        const liveRes = this.engine.tryExtractRing(ringId, 0.14);
-        if (liveRes) {
-          const extractAngle = ring.angle;
-          this.dragRing = null;
+        if (hitBoundary) {
           this.callbacks.onDragSound?.('end');
-          this.playExtractionEffects(liveRes, extractAngle);
+          this.callbacks.onMoveFeedback?.('blocked');
         }
       }
       return;
     }
 
     if (this.dragRod) {
+      if (e.pointerId !== this.dragRod.pointerId) return;
       const rod = this.engine.getRod(this.dragRod.rodId);
       const vis = this.rodVisuals.get(this.dragRod.rodId);
       if (!rod || rod.removed || !vis) {
@@ -892,11 +954,14 @@ export class JadeBoardRenderer {
     }
   };
 
-  private onStagePointerUp = (): void => {
+  private onStagePointerUp = (e: FederatedPointerEvent): void => {
+    if (this.dragRing && e.pointerId !== this.dragRing.pointerId) return;
+    if (this.dragRod && e.pointerId !== this.dragRod.pointerId) return;
     this.callbacks.onDragSound?.('end');
 
     if (this.dragRing) {
-      const { ringId, movedDist, blockedByOwned, elasticOffset } = this.dragRing;
+      const { ringId, movedDist, totalRotated, blockedByOwned, elasticOffset } =
+        this.dragRing;
       this.dragRing = null;
 
       const ring = this.engine.getRing(ringId);
@@ -912,8 +977,8 @@ export class JadeBoardRenderer {
           duration: 0.22,
           ease: Ease.outBack,
           tag: `rot_${ring.id}`,
-          onUpdate: (e) => {
-            const curA = ring.angle + startOff * (1 - e);
+          onUpdate: (ev) => {
+            const curA = ring.angle + startOff * (1 - ev);
             vis.sprite.rotation = curA;
             vis.shadow.rotation = curA;
             vis.attachedGroup.rotation = curA - vis.initialAngle;
@@ -927,8 +992,8 @@ export class JadeBoardRenderer {
         return;
       }
 
-      // 轻点快捷旋转：顺时针转 45°；若被一体银扣撞挡则尝试逆时针转 45°
-      if (movedDist < 8) {
+      // 移动端轻点抖动容差放大至 14px（或旋转角 < 0.14 rad）：每次轻点都可靠旋转 45°
+      if (movedDist < 14 || totalRotated < 0.14) {
         const cwTarget = normalizeAngle(ring.angle + Math.PI / 4);
         const ccwTarget = normalizeAngle(ring.angle - Math.PI / 4);
         if (!this.wouldOwnedClaspCollide(ring.id, vis, cwTarget)) {
@@ -958,7 +1023,7 @@ export class JadeBoardRenderer {
       if (!rod || rod.removed || !vis) return;
 
       const check = this.engine.canPullRod(rod.id);
-      if (check.ok && (pullOffset >= 24 || movedDist < 8)) {
+      if (check.ok && (pullOffset >= 20 || movedDist < 14)) {
         const res = this.engine.pullRod(rod.id);
         if (res) {
           this.animateRodRemoval(rod, res);
@@ -991,7 +1056,7 @@ export class JadeBoardRenderer {
 
   private handleRingReleaseCheck(ring: RingEntity, vis: RingVisual): void {
     // 0. 检查松手时是否对准了悬空双头扣
-    const loose = this.engine.tryDetachLoosePairClasps(ring.id, 0.32);
+    const loose = this.engine.tryDetachLoosePairClasps(ring.id, 0.36);
     if (loose.detachedClaspIds.length > 0) {
       this.animateDetachedClasps(loose.detachedClaspIds, ring.angle);
       if (loose.cascadeResult) {
@@ -1000,11 +1065,11 @@ export class JadeBoardRenderer {
       }
     }
 
-    // 1. 磁吸容差检查（松手时放宽至 ~18°）
-    const check = this.engine.checkRingExtractable(ring.id, 0.32);
+    // 1. 磁吸容差检查（松手时放宽至 ~21°）
+    const check = this.engine.checkRingExtractable(ring.id, 0.36);
     if (check) {
       this.animateRingRotateTo(ring, vis, check.targetAngle, () => {
-        const res = this.engine.tryExtractRing(ring.id, 0.32);
+        const res = this.engine.tryExtractRing(ring.id, 0.36);
         if (res) {
           this.playExtractionEffects(res, check.targetAngle);
         }
