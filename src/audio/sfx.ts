@@ -45,7 +45,7 @@ export class SoundEngine {
   private preloadPromise: Promise<void> | null = null;
   private silentAudioEl: HTMLAudioElement | null = null;
   private silentElUnlocked = false;
-  muted = false;
+  muted = true;
 
   // 拖动连续播放控制
   private activeRubNode: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
