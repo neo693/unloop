@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'GuofengCalligraphy';
+  src: url('/fonts/guofeng-calligraphy.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --ink-brown: #5a3a22;
   --gold-border: #c5a256;
@@ -105,13 +113,14 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 28px;
+  padding: 5px 28px;
   background: linear-gradient(180deg, #fcf5e6 0%, #f0e1c4 100%);
   border: 2px solid #a97c4c;
   border-radius: 999px;
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: 2px;
+  font-family: 'GuofengCalligraphy', 'Songti SC', serif;
+  font-size: 23px;
+  font-weight: 400;
+  letter-spacing: 3px;
   color: #6b4322;
   box-shadow: 0 3px 10px rgba(90, 58, 34, 0.16), inset 0 1px 0 #ffffff;
 }
@@ -494,9 +503,10 @@ body {
 
 .splash-title {
   margin: 0;
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: 3px;
+  font-family: 'GuofengCalligraphy', 'Songti SC', serif;
+  font-size: 36px;
+  font-weight: 400;
+  letter-spacing: 5px;
   color: #5a3a22;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
 }
@@ -580,10 +590,10 @@ body {
 
 .praise-word {
   position: relative;
-  font-family: 'Songti SC', 'STSong', 'Kaiti SC', 'STKaiti', 'Noto Serif SC', Georgia, serif;
-  font-size: 24px;
-  font-weight: 900;
-  letter-spacing: 2px;
+  font-family: 'GuofengCalligraphy', 'Songti SC', 'STKaiti', serif;
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 3px;
   line-height: 1.1;
   background-clip: text;
   -webkit-background-clip: text;
@@ -629,15 +639,15 @@ body {
   background-image: linear-gradient(180deg, #28a960 0%, #116c3c 100%);
 }
 .praise-float.tier-2 .praise-word {
-  font-size: 25px;
+  font-size: 32px;
   background-image: linear-gradient(180deg, #e08a19 0%, #a34b0c 100%);
 }
 .praise-float.tier-3 .praise-word {
-  font-size: 27px;
+  font-size: 35px;
   background-image: linear-gradient(180deg, #f5b422 0%, #d45513 68%, #96280a 100%);
 }
 .praise-float.tier-4 .praise-word {
-  font-size: 29px;
+  font-size: 38px;
   background-image: linear-gradient(180deg, #ffca3a 0%, #e0422b 58%, #9c1649 100%);
 }
 
