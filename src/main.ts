@@ -255,7 +255,7 @@ btnSound.onclick = () => {
   showToast(sfx.muted ? '音效已关闭' : '音效已开启');
 };
 
-// 禁用移动端/桌面端双击缩放、长按菜单、文本选中与双指缩放
+// 禁用移动端/桌面端双击缩放、长按菜单、文本选中、iOS 长按放大镜与双指缩放
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault(), {
   passive: false,
@@ -267,6 +267,30 @@ document.addEventListener('gesturestart', (e) => e.preventDefault(), {
 document.addEventListener('gesturechange', (e) => e.preventDefault(), {
   passive: false,
 });
+
+// iOS Safari 必须在 touchstart/touchmove（非按钮区域）主动 preventDefault 才能彻底禁掉系统放大镜
+document.addEventListener(
+  'touchstart',
+  (e) => {
+    const isBtn =
+      e.target instanceof Element && Boolean(e.target.closest('button'));
+    if (!isBtn) {
+      e.preventDefault();
+    }
+  },
+  { passive: false }
+);
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    const isBtn =
+      e.target instanceof Element && Boolean(e.target.closest('button'));
+    if (!isBtn) {
+      e.preventDefault();
+    }
+  },
+  { passive: false }
+);
 
 let lastTouchEndMs = 0;
 document.addEventListener(
