@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>最强解环王 · 玉环解谜</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- 顶部 HUD -->
+      <header class="hud-top">
+        <div class="hud-row">
+          <div class="hud-spacer" aria-hidden="true"></div>
+
+          <div class="level-plaque">
+            <span class="plaque-ornament left"></span>
+            <span id="level-title">第 1 关</span>
+            <span class="plaque-ornament right"></span>
+          </div>
+
+          <div class="hud-actions">
+            <button id="btn-sound" class="btn-circle" aria-label="音效开关" title="开关音效">
+              <svg id="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+              </svg>
+              <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.796 8.796 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="timer-row">
+          <div class="timer-bar">
+            <div id="timer-fill" class="timer-fill"></div>
+            <span id="timer-text" class="timer-text">90</span>
+          </div>
+          <div id="progress-badge" class="progress-badge">剩余 0</div>
+        </div>
+      </header>
+
+      <!-- 提示常驻横幅（参考录屏样式） -->
+      <div id="hint-banner" class="hint-banner hidden">
+        消除发光玉环，必要时移动其他玉环！
+      </div>
+
+      <!-- PixiJS 画布容器 -->
+      <main id="stage-wrap">
+        <div id="pixi-root"></div>
+        <div id="toast" class="toast hidden"></div>
+      </main>
+
+      <!-- 底部道具栏 -->
+      <footer class="hud-bottom">
+        <div id="prop-bar" class="prop-bar">
+          <button id="btn-remove" class="prop-btn" type="button">
+            <span class="prop-icon remove-icon">
+              <span class="prop-ring"></span>
+              <span class="prop-wand"></span>
+            </span>
+            <span class="prop-badge" id="count-remove">2</span>
+            <span class="prop-label">消除</span>
+          </button>
+
+          <button id="btn-hint" class="prop-btn" type="button">
+            <span class="prop-icon hint-icon">
+              <span class="prop-q">?</span>
+            </span>
+            <span class="prop-badge" id="count-hint">3</span>
+            <span class="prop-label">提示</span>
+          </button>
+
+          <button id="btn-reset" class="prop-btn" type="button">
+            <span class="prop-icon reset-icon">↺</span>
+            <span class="prop-label">重玩</span>
+          </button>
+        </div>
+
+        <button id="remove-banner" class="remove-banner hidden" type="button">
+          点击消除一个玉环
+        </button>
+      </footer>
+
+      <!-- 设置/结算弹窗 -->
+      <div id="modal-overlay" class="modal-overlay hidden">
+        <div class="modal-card">
+          <h2 id="modal-title">通关成功！</h2>
+          <p id="modal-desc">玉环尽解，行云流水。</p>
+          <div id="modal-actions" class="modal-actions"></div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

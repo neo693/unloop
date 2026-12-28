@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.DS_Store
+*.log
+# 原始参考大视频不入库
+reffer.MP4
+reffer2.MP4
+*.mp4
+*.MP4

@@ -1,0 +1,20 @@
+{
+  "name": "unloop-jade",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "verify-levels": "node --experimental-strip-types scripts/verify-levels.ts",
+    "deploy": "npm run build && npx wrangler deploy"
+  },
+  "dependencies": {
+    "pixi.js": "^8.8.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}
