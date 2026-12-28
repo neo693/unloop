@@ -992,8 +992,26 @@ export class JadeBoardRenderer {
         return;
       }
 
-      // 移动端轻点抖动容差放大至 14px（或旋转角 < 0.14 rad）：每次轻点都可靠旋转 45°
+      // 移动端轻点抖动容差放大至 14px（或旋转角 < 0.14 rad）：
+      // 若当前缺口已经对准了唯一卡扣或悬空双扣，轻点直接脱出/甩扣，不再多此一举先转歪 45°！
       if (movedDist < 14 || totalRotated < 0.14) {
+        const loose = this.engine.tryDetachLoosePairClasps(ring.id, 0.36);
+        if (loose.detachedClaspIds.length > 0) {
+          this.animateDetachedClasps(loose.detachedClaspIds, ring.angle);
+          if (loose.cascadeResult) {
+            this.playExtractionEffects(loose.cascadeResult, ring.angle);
+          }
+          return;
+        }
+        const alreadyOk = this.engine.checkRingExtractable(ring.id, 0.36);
+        if (alreadyOk) {
+          const res = this.engine.tryExtractRing(ring.id, 0.36);
+          if (res) {
+            this.playExtractionEffects(res, alreadyOk.targetAngle);
+            return;
+          }
+        }
+
         const cwTarget = normalizeAngle(ring.angle + Math.PI / 4);
         const ccwTarget = normalizeAngle(ring.angle - Math.PI / 4);
         if (!this.wouldOwnedClaspCollide(ring.id, vis, cwTarget)) {

@@ -611,16 +611,32 @@ export function generateProgressiveLevel(levelNum: number): LevelConfig {
       : null;
     const extAngle = extDir ? dirToAngle(extDir) : null;
 
+    // 收集该环上所有非玉杆卡扣角度（避免开局时银扣悬空卡在缺口上！）
+    const rId = ringId(r, c);
+    const nonRodClaspAngles: number[] = [];
+    for (const cl of clasps) {
+      if (cl.kind === 'pair') {
+        if (cl.aId === rId) nonRodClaspAngles.push(dirToAngle(cl.dirFromA));
+        else if (cl.bId === rId)
+          nonRodClaspAngles.push(dirToAngle(oppositeDir(cl.dirFromA)));
+      } else if (cl.kind === 'attached') {
+        if (cl.ownerId === rId)
+          nonRodClaspAngles.push(dirToAngle(cl.dirFromOwner));
+        else if (cl.targetId === rId)
+          nonRodClaspAngles.push(dirToAngle(oppositeDir(cl.dirFromOwner)));
+      }
+    }
+
     // 玉杆锚点环若带有自身一体单扣，默认朝右 0° 对准玉杆（如原版粉环/蓝环），保证玉杆可拉出不互锁
     if (
       rodAnchorIdxSet.has(idx) &&
       owned.length > 0 &&
-      !owned.some((oa) => angularDiff(0, oa) < gapAngle / 2 + 0.16) &&
+      !nonRodClaspAngles.some((ca) => angularDiff(0, ca) < gapAngle / 2 + 0.12) &&
       (extAngle === null ||
         canRotateGapWithoutCollision(0, extAngle, owned, [extAngle]))
     ) {
       return {
-        id: ringId(r, c),
+        id: rId,
         row: r,
         col: c,
         color,
@@ -648,7 +664,11 @@ export function generateProgressiveLevel(levelNum: number): LevelConfig {
       }
 
       validAngles.push(a);
-      if (extAngle === null || angularDiff(a, extAngle) > 0.5) {
+      // 优先选择完全避开所有银扣的朝向，避免开局出现“缺口已对准银扣却没脱出”的违和感
+      const hitsAnyClasp = nonRodClaspAngles.some(
+        (ca) => angularDiff(a, ca) < gapAngle / 2 + 0.12
+      );
+      if (!hitsAnyClasp) {
         preferredAngles.push(a);
       }
     }
