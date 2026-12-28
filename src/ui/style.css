@@ -21,6 +21,7 @@
 }
 
 button {
+  font-family: inherit;
   touch-action: manipulation;
 }
 
@@ -42,7 +43,7 @@ body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: none;
-  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: 'GuofengCalligraphy', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
   color: var(--ink-brown);
   /* 顶部与状态栏 theme-color (#e2ede5) 完全一致，消除色差分隔线 */
   background-color: #e2ede5;
@@ -181,17 +182,18 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 400;
   color: #ffffff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 
 .progress-badge {
   margin-left: auto;
-  font-size: 13px;
-  font-weight: 700;
-  padding: 4px 12px;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  padding: 3px 13px;
   border-radius: 999px;
   background: rgba(255, 250, 240, 0.78);
   border: 1.5px solid #b5c7ba;
@@ -206,9 +208,9 @@ body {
   border-radius: 999px;
   background: rgba(58, 66, 62, 0.72);
   color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 1.2px;
   text-align: center;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   box-shadow: 0 3px 10px rgba(30, 46, 38, 0.16);
@@ -236,12 +238,13 @@ body {
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 7px 16px;
+  padding: 7px 18px;
   border-radius: 999px;
   background: rgba(58, 40, 24, 0.88);
   color: #fff6e0;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 1px;
   pointer-events: none;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
   transition: opacity 0.2s ease;
@@ -278,9 +281,9 @@ body {
   border-radius: 16px;
   background: rgba(58, 62, 60, 0.78);
   color: #ffffff;
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: 2px;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   box-shadow: 0 4px 14px rgba(24, 34, 28, 0.22);
   cursor: pointer;
@@ -369,23 +372,23 @@ body {
   position: absolute;
   top: -2px;
   right: -2px;
-  min-width: 20px;
-  height: 20px;
+  min-width: 21px;
+  height: 21px;
   padding: 0 5px;
-  border-radius: 10px;
+  border-radius: 11px;
   background: #e64c3c;
   color: #fff;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 14px;
+  font-weight: 400;
   display: grid;
   place-items: center;
   border: 1.5px solid #fff7e8;
 }
 
 .prop-label {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 1px;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 1.5px;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
@@ -415,15 +418,18 @@ body {
 
 .modal-card h2 {
   margin: 0 0 8px;
-  font-size: 22px;
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: 2px;
   color: #5c3718;
 }
 
 .modal-card p {
   margin: 0 0 18px;
-  font-size: 14px;
+  font-size: 17px;
+  font-weight: 400;
   color: #7a5838;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .modal-actions {
@@ -433,11 +439,12 @@ body {
 }
 
 .modal-btn {
-  padding: 9px 22px;
+  padding: 8px 24px;
   border-radius: 999px;
   border: none;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 1.5px;
   cursor: pointer;
 }
 .modal-btn.primary {
@@ -513,9 +520,9 @@ body {
 
 .splash-sub {
   margin: 6px 0 22px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 2px;
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 3px;
   color: #4f7a62;
 }
 
@@ -541,8 +548,8 @@ body {
   margin-top: 10px;
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 400;
   color: #6b523b;
 }
 
@@ -652,9 +659,9 @@ body {
 }
 
 .praise-sub {
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 14px;
-  font-weight: 900;
+  font-family: 'GuofengCalligraphy', serif;
+  font-size: 19px;
+  font-weight: 400;
   color: #d96b18;
   text-shadow:
     0 0 3px #fffdf5,

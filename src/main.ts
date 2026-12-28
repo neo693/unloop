@@ -321,7 +321,13 @@ document.addEventListener(
 // 启动渲染器并驱动真实加载进度
 async function bootstrap(): Promise<void> {
   setSplashProgress(22, '初始化渲染引擎...');
-  await renderer.init();
+  await Promise.all([
+    renderer.init(),
+    Promise.race([
+      document.fonts?.ready ?? Promise.resolve(),
+      new Promise<void>((r) => window.setTimeout(r, 700)),
+    ]),
+  ]);
 
   setSplashProgress(48, '加载玉石音效...');
   await sfx.waitForPreload((done, total) => {

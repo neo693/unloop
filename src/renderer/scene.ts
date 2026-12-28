@@ -441,9 +441,9 @@ export class JadeBoardRenderer {
         iceLabel = new Text({
           text: `${ring.iceHp}`,
           style: {
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            fontSize: 18,
-            fontWeight: '800',
+            fontFamily: 'GuofengCalligraphy, system-ui, sans-serif',
+            fontSize: 22,
+            fontWeight: '400',
             fill: '#ffffff',
             stroke: { color: '#2b6f99', width: 4 },
           },
