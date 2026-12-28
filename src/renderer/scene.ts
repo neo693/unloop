@@ -54,6 +54,8 @@ interface RingVisual {
   sprite: Sprite;
   /** 焊死在该环上的一体单头银扣容器，随玉环同步旋转与飞出 */
   attachedGroup: Container;
+  /** 焊死在该环上的单头扣初始方向角列表（用于旋转时防止与本环其他固定卡扣穿模） */
+  ownedClaspInitialAngles: number[];
   initialAngle: number;
   glow: Graphics;
   iceSprite?: Sprite;
@@ -455,6 +457,7 @@ export class JadeBoardRenderer {
         shadow,
         sprite,
         attachedGroup,
+        ownedClaspInitialAngles: [],
         initialAngle: ring.angle,
         glow,
         iceSprite,
@@ -597,14 +600,7 @@ export class JadeBoardRenderer {
         );
         sprite.rotation = dirA;
         ownerVis.attachedGroup.addChild(sprite);
-
-        const targetPos = this.cellPos(targetRing.row, targetRing.col);
-        this.claspVisuals.set(clasp.id, {
-          id: clasp.id,
-          sprite,
-          baseX: (ownerVis.baseX + targetPos.x) / 2,
-          baseY: (ownerVis.baseY + targetPos.y) / 2,
-        });
+        ownerVis.ownedClaspInitialAngles.push(dirA);
         continue;
       }
 
@@ -796,6 +792,13 @@ export class JadeBoardRenderer {
         }
 
         const nextAngle = normalizeAngle(ring.angle + delta);
+        // 旋转碰撞限位：若该环焊有一体单头银扣，禁止该银扣穿过本环上其他尚未移除的固定卡扣
+        if (this.wouldOwnedClaspCollide(ringId, vis, nextAngle)) {
+          this.callbacks.onDragSound?.('end');
+          this.callbacks.onMoveFeedback?.('blocked');
+          return;
+        }
+
         this.engine.setRingAngle(ringId, nextAngle);
         vis.sprite.rotation = nextAngle;
         vis.shadow.rotation = nextAngle;
@@ -804,6 +807,18 @@ export class JadeBoardRenderer {
         // 按实时角速度驱动连续玉石-金属摩擦音效
         const angSpeed = Math.abs(delta) / dtSec;
         this.callbacks.onDragSound?.('move', Math.min(1, angSpeed / 10));
+
+        // 实时检查是否甩掉了另一端已空的悬空双头扣
+        const loose = this.engine.tryDetachLoosePairClasps(ringId, 0.16);
+        if (loose.detachedClaspIds.length > 0) {
+          this.animateDetachedClasps(loose.detachedClaspIds, nextAngle);
+          if (loose.cascadeResult) {
+            this.dragRing = null;
+            this.callbacks.onDragSound?.('end');
+            this.playExtractionEffects(loose.cascadeResult, nextAngle);
+            return;
+          }
+        }
 
         this.updateNearAlignGlow(ring, vis);
 
@@ -959,6 +974,16 @@ export class JadeBoardRenderer {
   };
 
   private handleRingReleaseCheck(ring: RingEntity, vis: RingVisual): void {
+    // 0. 检查松手时是否对准了悬空双头扣
+    const loose = this.engine.tryDetachLoosePairClasps(ring.id, 0.32);
+    if (loose.detachedClaspIds.length > 0) {
+      this.animateDetachedClasps(loose.detachedClaspIds, ring.angle);
+      if (loose.cascadeResult) {
+        this.playExtractionEffects(loose.cascadeResult, ring.angle);
+        return;
+      }
+    }
+
     // 1. 磁吸容差检查（松手时放宽至 ~18°）
     const check = this.engine.checkRingExtractable(ring.id, 0.32);
     if (check) {
@@ -1003,12 +1028,69 @@ export class JadeBoardRenderer {
     }
   }
 
+  /** 检查该环焊死的一体单头银扣在 candidateAngle 下是否会撞到本环上的其他固定卡扣 */
+  private wouldOwnedClaspCollide(
+    ringId: string,
+    vis: RingVisual,
+    candidateAngle: number
+  ): boolean {
+    if (vis.ownedClaspInitialAngles.length === 0) return false;
+    const rotDelta = candidateAngle - vis.initialAngle;
+    const activeClasps = this.engine.getActiveClaspsForRing(ringId);
+    const minSep = 0.44; // 约 25° 安全间距，防银扣互相穿模
+
+    for (const baseA of vis.ownedClaspInitialAngles) {
+      const claspWorldA = normalizeAngle(baseA + rotDelta);
+      for (const ref of activeClasps) {
+        // 只与非本环焊死的外部卡扣做碰撞检测
+        if (ref.clasp.kind === 'attached' && ref.clasp.ownerId === ringId) {
+          continue;
+        }
+        if (angularDiff(claspWorldA, ref.angle) < minSep) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** 甩掉悬空双头扣的飞出动画 */
+  private animateDetachedClasps(claspIds: string[], gapAngle: number): void {
+    this.callbacks.onMoveFeedback?.('extract');
+    for (const cid of claspIds) {
+      const cv = this.claspVisuals.get(cid);
+      if (!cv) continue;
+      this.claspVisuals.delete(cid);
+      const sx = cv.sprite.x;
+      const sy = cv.sprite.y;
+      const tx = sx + Math.cos(gapAngle) * 75;
+      const ty = sy + Math.sin(gapAngle) * 75;
+      this.fxLayer.burst(sx, sy, 0xdce6f2, 10);
+      this.tweens.add({
+        duration: 0.28,
+        ease: Ease.outCubic,
+        onUpdate: (e) => {
+          cv.sprite.position.set(sx + (tx - sx) * e, sy + (ty - sy) * e);
+          cv.sprite.alpha = 1 - e;
+        },
+        onComplete: () => {
+          cv.sprite.destroy();
+        },
+      });
+    }
+    this.callbacks.onStateChanged?.();
+  }
+
   private animateRingRotateTo(
     ring: RingEntity,
     vis: RingVisual,
     targetAngle: number,
     onDone?: () => void
   ): void {
+    if (this.wouldOwnedClaspCollide(ring.id, vis, targetAngle)) {
+      this.callbacks.onMoveFeedback?.('blocked');
+      return;
+    }
     const startA = ring.angle;
     const delta = shortestAngleDelta(startA, targetAngle);
     this.callbacks.onMoveFeedback?.('tick');

@@ -151,6 +151,68 @@ export class GameEngine {
   }
 
   /**
+   * 检查某枚环的缺口当前是否对准了一枚“另一端已空”的双头悬空扣，
+   * 若对准，则立刻甩掉该悬空双头扣（即使该环身上还有其他卡扣！还原 reffer.MP4）。
+   */
+  tryDetachLoosePairClasps(
+    ringId: string,
+    toleranceRad = 0.24
+  ): { detachedClaspIds: string[]; cascadeResult: ExtractionResult | null } {
+    const ring = this.ringMap.get(ringId);
+    if (!ring || ring.removed || ring.closed || (ring.iceHp ?? 0) > 0) {
+      return { detachedClaspIds: [], cascadeResult: null };
+    }
+
+    const detachedClaspIds: string[] = [];
+    for (const c of this.state.clasps) {
+      if (c.removed || c.kind !== 'pair') continue;
+      let dir: 'right' | 'down' | 'left' | 'up' | null = null;
+      let otherId: string | null = null;
+      if (c.aId === ringId) {
+        dir = c.dirFromA;
+        otherId = c.bId;
+      } else if (c.bId === ringId) {
+        dir = oppositeDir(c.dirFromA);
+        otherId = c.aId;
+      }
+      if (!dir || !otherId) continue;
+
+      const other = this.ringMap.get(otherId);
+      if (other && !other.removed) continue; // 另一端还连着环，不能单独甩掉
+
+      if (isGapAligned(ring.angle, dirToAngle(dir), toleranceRad)) {
+        c.removed = true;
+        detachedClaspIds.push(c.id);
+      }
+    }
+
+    if (detachedClaspIds.length === 0) {
+      return { detachedClaspIds, cascadeResult: null };
+    }
+
+    // 甩掉悬空双头扣后，如果该环已无任何卡扣且无自身一体扣阻塞，触发自由弹出
+    const active = this.getActiveClaspsForRing(ringId);
+    if (active.length === 0) {
+      const extractedRingIds: string[] = [];
+      const removedClaspIds: string[] = [];
+      this.collectCascadeFreeRings(extractedRingIds, removedClaspIds);
+      if (extractedRingIds.length > 0) {
+        return {
+          detachedClaspIds,
+          cascadeResult: {
+            extractedRingIds,
+            removedClaspIds,
+            meltedRingIds: [],
+            won: this.isWon(),
+          },
+        };
+      }
+    }
+
+    return { detachedClaspIds, cascadeResult: null };
+  }
+
+  /**
    * 尝试脱扣指定玉环（含冰层融化与 0-卡扣连锁自动弹出）
    */
   tryExtractRing(ringId: string, toleranceRad = 0.24): ExtractionResult | null {
@@ -182,11 +244,21 @@ export class GameEngine {
 
     for (const c of this.state.clasps) {
       if (c.removed) continue;
-      if (
-        (c.kind === 'pair' && (c.aId === ringId || c.bId === ringId)) ||
-        (c.kind === 'attached' && (c.ownerId === ringId || c.targetId === ringId)) ||
-        (c.kind === 'rod' && c.ringId === ringId)
-      ) {
+      if (c.kind === 'pair' && (c.aId === ringId || c.bId === ringId)) {
+        const otherId = c.aId === ringId ? c.bId : c.aId;
+        const other = this.ringMap.get(otherId);
+        // 若另一端已移除，或是实心红环（无法旋转甩扣），或是道具强制消除，则直接移除该双头扣；
+        // 否则双头扣留在邻居环上，等待邻居环转缺口甩掉（还原 reffer.MP4！）
+        if (!allowCascade || !other || other.removed || other.closed) {
+          c.removed = true;
+          removedClaspIds.push(c.id);
+        }
+      } else if (c.kind === 'attached' && c.ownerId === ringId) {
+        // 单头一体扣焊死在 ownerId 身上：只有 ownerId 自己飞走时才随环一起带走；
+        // targetId 先移走时，单头扣继续留在 ownerId 身上随其旋转！
+        c.removed = true;
+        removedClaspIds.push(c.id);
+      } else if (c.kind === 'rod' && c.ringId === ringId) {
         c.removed = true;
         removedClaspIds.push(c.id);
       }
@@ -289,12 +361,13 @@ export class GameEngine {
           changed = true;
         }
       }
-      // 顺便清理指向已移除环的孤立卡扣
+      // 清理两侧环都已移除的孤立双头扣
       for (const c of this.state.clasps) {
         if (c.removed) continue;
         if (
           c.kind === 'pair' &&
-          (this.ringMap.get(c.aId)?.removed || this.ringMap.get(c.bId)?.removed)
+          this.ringMap.get(c.aId)?.removed &&
+          this.ringMap.get(c.bId)?.removed
         ) {
           c.removed = true;
           removedClaspIds.push(c.id);
