@@ -96,6 +96,22 @@ export class GameEngine {
     return refs;
   }
 
+  /**
+   * 获取某枚环当前“另一端仍连着未移除玉环/玉杆”的锚定卡扣列表
+   * （另一端已空的悬空双头扣本身没有外部固定锚点，不应阻止本环从唯一剩余锚定扣脱出）
+   */
+  getAnchoredClaspsForRing(ringId: string): RingClaspRef[] {
+    return this.getActiveClaspsForRing(ringId).filter((ref) => {
+      if (ref.clasp.kind === 'pair') {
+        const otherId =
+          ref.clasp.aId === ringId ? ref.clasp.bId : ref.clasp.aId;
+        const other = this.ringMap.get(otherId);
+        return Boolean(other && !other.removed);
+      }
+      return true;
+    });
+  }
+
   /** 判断某枚环是否因自身一体银扣顶住未移除的邻居而无法自由旋转 */
   isBlockedByOwnedClasp(ringId: string): boolean {
     for (const c of this.state.clasps) {
@@ -133,18 +149,19 @@ export class GameEngine {
     const ring = this.ringMap.get(ringId);
     if (!ring || ring.removed || (ring.iceHp ?? 0) > 0) return null;
 
-    const active = this.getActiveClaspsForRing(ringId);
-    if (active.length === 0) {
+    const anchored = this.getAnchoredClaspsForRing(ringId);
+    if (anchored.length === 0) {
       return { clasp: null, targetAngle: ring.angle };
     }
     if (ring.closed || this.isBlockedByOwnedClasp(ringId)) return null;
     if (
-      active.length === 1 &&
-      (active[0].clasp.kind === 'pair' ||
-        (active[0].clasp.kind === 'attached' && active[0].clasp.targetId === ringId))
+      anchored.length === 1 &&
+      (anchored[0].clasp.kind === 'pair' ||
+        (anchored[0].clasp.kind === 'attached' &&
+          anchored[0].clasp.targetId === ringId))
     ) {
-      if (isGapAligned(ring.angle, active[0].angle, toleranceRad)) {
-        return { clasp: active[0].clasp, targetAngle: active[0].angle };
+      if (isGapAligned(ring.angle, anchored[0].angle, toleranceRad)) {
+        return { clasp: anchored[0].clasp, targetAngle: anchored[0].angle };
       }
     }
     return null;
@@ -342,7 +359,7 @@ export class GameEngine {
     return melted;
   }
 
-  /** 连锁收集所有“冰已融且 0 卡扣”的自由环 */
+  /** 连锁收集所有“冰已融且 0 锚定卡扣”的自由环 */
   private collectCascadeFreeRings(
     extractedRingIds: string[],
     removedClaspIds: string[]
@@ -352,10 +369,21 @@ export class GameEngine {
       changed = false;
       for (const r of this.state.rings) {
         if (r.removed || (r.iceHp ?? 0) > 0) continue;
-        const active = this.getActiveClaspsForRing(r.id);
-        if (active.length === 0) {
+        const anchored = this.getAnchoredClaspsForRing(r.id);
+        if (anchored.length === 0) {
           r.removed = true;
           extractedRingIds.push(r.id);
+          // 同时清理挂在该环上的所有残余悬空双头扣或自身一体扣
+          for (const c of this.state.clasps) {
+            if (c.removed) continue;
+            if (
+              (c.kind === 'pair' && (c.aId === r.id || c.bId === r.id)) ||
+              (c.kind === 'attached' && c.ownerId === r.id)
+            ) {
+              c.removed = true;
+              removedClaspIds.push(c.id);
+            }
+          }
           // 自由环弹出也算一次破冰推进
           this.decrementIce();
           changed = true;

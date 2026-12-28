@@ -1112,11 +1112,13 @@ export class JadeBoardRenderer {
   }
 
   private updateNearAlignGlow(ring: RingEntity, vis: RingVisual): void {
-    const active = this.engine.getActiveClaspsForRing(ring.id);
+    const anchored = this.engine.getAnchoredClaspsForRing(ring.id);
     if (
-      active.length === 1 &&
-      active[0].clasp.kind === 'pair' &&
-      angularDiff(ring.angle, active[0].angle) <= 0.42
+      anchored.length === 1 &&
+      (anchored[0].clasp.kind === 'pair' ||
+        (anchored[0].clasp.kind === 'attached' &&
+          anchored[0].clasp.targetId === ring.id)) &&
+      angularDiff(ring.angle, anchored[0].angle) <= 0.42
     ) {
       vis.glow.visible = true;
       vis.glow.clear();
