@@ -51,7 +51,14 @@ body {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px calc(env(safe-area-inset-bottom, 0px) + 18px);
+}
+
+/* iOS 26 Safari 底部悬浮胶囊地址栏高度超出 safe-area-inset-bottom，移动端额外抬高底部道具栏 */
+@media (hover: none) and (pointer: coarse) {
+  #app {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+  }
 }
 
 /* ==================== 顶部 HUD ==================== */
