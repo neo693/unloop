@@ -922,12 +922,22 @@ export class JadeBoardRenderer {
         return;
       }
 
-      // 轻点快捷旋转：每次顺时针转 45°，单扣且临近时直接吸附
+      // 轻点快捷旋转：顺时针转 45°；若被一体银扣撞挡则尝试逆时针转 45°
       if (movedDist < 8) {
-        const target = normalizeAngle(ring.angle + Math.PI / 4);
-        this.animateRingRotateTo(ring, vis, target, () => {
-          this.handleRingReleaseCheck(ring, vis);
-        });
+        const cwTarget = normalizeAngle(ring.angle + Math.PI / 4);
+        const ccwTarget = normalizeAngle(ring.angle - Math.PI / 4);
+        if (!this.wouldOwnedClaspCollide(ring.id, vis, cwTarget)) {
+          this.animateRingRotateTo(ring, vis, cwTarget, () => {
+            this.handleRingReleaseCheck(ring, vis);
+          });
+        } else if (!this.wouldOwnedClaspCollide(ring.id, vis, ccwTarget)) {
+          this.animateRingRotateTo(ring, vis, ccwTarget, () => {
+            this.handleRingReleaseCheck(ring, vis);
+          });
+        } else {
+          this.callbacks.onMoveFeedback?.('blocked');
+          this.shakeRing(ring.id);
+        }
         return;
       }
 
@@ -1048,6 +1058,7 @@ export class JadeBoardRenderer {
           continue;
         }
         if (angularDiff(claspWorldA, ref.angle) < minSep) {
+          this.shakeClasp(ref.clasp.id);
           return true;
         }
       }

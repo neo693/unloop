@@ -1,4 +1,9 @@
-import { dirToAngle, isGapAligned, oppositeDir } from './math.ts';
+import {
+  canRotateGapWithoutCollision,
+  dirToAngle,
+  isGapAligned,
+  oppositeDir,
+} from './math.ts';
 import type { Dir, HintAction, LevelConfig } from './types.ts';
 
 type Move =
@@ -270,6 +275,23 @@ export function solveLevel(
       }
 
       if (!blockedByOwn && activeCount === 1 && singleExtractDir !== null) {
+        // 物理旋转可达性校验：若该环焊有 2~3 个一体单头扣，确认转到目标缺口角途中不会撞到外部卡扣
+        const ownedAngles = ringLinks[i]
+          .filter((l) => l.kind === 'attached-owner')
+          .map((l) => dirToAngle(l.dir));
+        const targetAngle = dirToAngle(singleExtractDir);
+        if (
+          ownedAngles.length > 0 &&
+          !canRotateGapWithoutCollision(
+            level.rings[i].angle,
+            targetAngle,
+            ownedAngles,
+            [targetAngle]
+          )
+        ) {
+          continue;
+        }
+
         const next = settleAutoClear(cur.ringMask | bit, cur.rodMask);
         const key = `${next.ringMask.toString(16)}_${next.rodMask.toString(16)}`;
         if (visited.has(key)) continue;

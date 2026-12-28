@@ -65,3 +65,42 @@ export function isGapAligned(
 ): boolean {
   return angularDiff(ringAngle, targetAngle) <= toleranceRad;
 }
+
+/**
+ * 判断一枚焊有多枚一体单头银扣的玉环，能否从 startGap 旋转到 targetGap
+ * （顺时针或逆时针任一路径），且途中所有一体银扣均不与外部固定卡扣碰撞。
+ */
+export function canRotateGapWithoutCollision(
+  startGap: number,
+  targetGap: number,
+  ownedClaspAnglesAtStart: number[],
+  externalClaspAngles: number[],
+  minSepRad = 0.44
+): boolean {
+  if (ownedClaspAnglesAtStart.length === 0 || externalClaspAngles.length === 0) {
+    return true;
+  }
+
+  // 计算从 startGap 到 targetGap 的顺时针正向增量 [0, 2π) 与逆时针负向增量 (-2π, 0]
+  const rawDiff = normalizeAngle(targetGap - startGap);
+  const cwDelta = rawDiff >= 0 ? rawDiff : rawDiff + TWO_PI;
+  const ccwDelta = rawDiff <= 0 ? rawDiff : rawDiff - TWO_PI;
+
+  const pathClear = (totalDelta: number): boolean => {
+    const steps = Math.max(1, Math.ceil(Math.abs(totalDelta) / 0.08));
+    for (let s = 1; s <= steps; s++) {
+      const d = (totalDelta * s) / steps;
+      for (const baseA of ownedClaspAnglesAtStart) {
+        const curA = normalizeAngle(baseA + d);
+        for (const extA of externalClaspAngles) {
+          if (angularDiff(curA, extA) < minSepRad) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  };
+
+  return pathClear(cwDelta) || pathClear(ccwDelta);
+}
