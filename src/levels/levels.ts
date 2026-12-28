@@ -275,12 +275,12 @@ export const HANDCRAFTED_LEVELS: LevelConfig[] = [
       { row: 0, col: 0, color: 'teal', angleDeg: 180 },
       { row: 0, col: 1, color: 'lime', angleDeg: -90 },
       { row: 0, col: 2, color: 'purple', angleDeg: -90, iceHp: 2 },
-      { row: 0, col: 3, color: 'pink', angleDeg: -90 },
+      { row: 0, col: 3, color: 'pink', angleDeg: 0 },
 
       { row: 1, col: 0, color: 'emerald', angleDeg: 90 },
       { row: 1, col: 1, color: 'red', angleDeg: 0, closed: true },
       { row: 1, col: 2, color: 'teal', angleDeg: 90 },
-      { row: 1, col: 3, color: 'pink', angleDeg: 180 },
+      { row: 1, col: 3, color: 'pink', angleDeg: 0 },
 
       { row: 2, col: 0, color: 'blue', angleDeg: -90 },
       { row: 2, col: 1, color: 'lime', angleDeg: 90, iceHp: 3 },
@@ -290,7 +290,7 @@ export const HANDCRAFTED_LEVELS: LevelConfig[] = [
       { row: 3, col: 0, color: 'purple', angleDeg: 180 },
       { row: 3, col: 1, color: 'teal', angleDeg: -90 },
       { row: 3, col: 2, color: 'blue', angleDeg: 180 },
-      { row: 3, col: 3, color: 'lime', angleDeg: 90 },
+      { row: 3, col: 3, color: 'lime', angleDeg: 0 },
     ],
     pairs: [
       { a: [0, 0], b: [0, 1] },

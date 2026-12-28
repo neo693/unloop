@@ -627,10 +627,9 @@ export function generateProgressiveLevel(levelNum: number): LevelConfig {
       }
     }
 
-    // 玉杆锚点环若带有自身一体单扣，默认朝右 0° 对准玉杆（如原版粉环/蓝环），保证玉杆可拉出不互锁
+    // 所有右侧玉杆锚点环初始缺口一律朝右 (0°)，确保玉杆从缺口自然穿入（不穿破实心玉壁，还原参考图）
     if (
       rodAnchorIdxSet.has(idx) &&
-      owned.length > 0 &&
       !nonRodClaspAngles.some((ca) => angularDiff(0, ca) < gapAngle / 2 + 0.12) &&
       (extAngle === null ||
         canRotateGapWithoutCollision(0, extAngle, owned, [extAngle]))

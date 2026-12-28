@@ -264,9 +264,20 @@ export class GameEngine {
       if (c.kind === 'pair' && (c.aId === ringId || c.bId === ringId)) {
         const otherId = c.aId === ringId ? c.bId : c.aId;
         const other = this.ringMap.get(otherId);
-        // 若另一端已移除，或是实心红环（无法旋转甩扣），或是道具强制消除，则直接移除该双头扣；
-        // 否则双头扣留在邻居环上，等待邻居环转缺口甩掉（还原 reffer.MP4！）
-        if (!allowCascade || !other || other.removed || other.closed) {
+        // 若另一端已移除、或是实心红环、或是自身焊有单头一体扣的环（避免单头扣旋转时与悬空双头扣视觉重叠穿模），
+        // 或是道具强制消除，则直接消散该双头扣；否则留在普通光环上等待玩家转缺口甩掉。
+        const otherOwnsAttached =
+          other !== undefined &&
+          this.state.clasps.some(
+            (cl) => !cl.removed && cl.kind === 'attached' && cl.ownerId === other.id
+          );
+        if (
+          !allowCascade ||
+          !other ||
+          other.removed ||
+          other.closed ||
+          otherOwnsAttached
+        ) {
           c.removed = true;
           removedClaspIds.push(c.id);
         }
